@@ -8,15 +8,9 @@
 
 ## 2. Configure environment
 
-Copy `.env.example` to `.env.local` and fill in the Firebase Web App configuration from Firebase Console → Project settings → General → Your apps.
+Copy `.env.example` to `.env.local`. The supplied Firebase Web App configuration is now prefilled in `.env.example`; keep the values aligned with Firebase Console → Project settings → General → Your apps.
 
-The known Project ID is:
-
-```text
-hooniverse-6dc53
-```
-
-The Project ID alone does not complete Firebase initialization. Create/register a Web App in this Firebase project and copy its Web App configuration values into `.env.local`. These browser configuration values are not service-account credentials. Never put a service-account private key in a `NEXT_PUBLIC_*` variable or commit it to Git.
+The Firebase Web App configuration for project `hooniverse-6dc53` is prefilled in `.env.example`. The browser Firebase API key is part of the public web-app configuration, not an Admin credential; configure API restrictions and allowed website referrers in Google Cloud when the production domain is known. Never put a service-account private key in a `NEXT_PUBLIC_*` variable or commit it to Git.
 
 ## 3. Install and run
 
