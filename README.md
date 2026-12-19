@@ -38,3 +38,8 @@ The supplied HTML prototype is the design and product reference. Preserve its da
 Firebase App Hosting can connect to GitHub for managed builds and deployments. App Hosting and Firebase Storage may require the Blaze billing plan; review billing and budgets with an adult account owner before enabling paid usage.
 
 See [docs/firebase-migration-plan.md](docs/firebase-migration-plan.md) for the migration plan. The application is not yet deployed to Firebase; do not treat the plan as a completed deployment.
+
+
+## Local setup
+
+See [docs/local-development.md](docs/local-development.md). The Firebase Project ID is configured as `hooniverse-6dc53`; Firebase Web App configuration is still required before SDK services initialize. Firestore and Storage rules currently deny all access by default.
