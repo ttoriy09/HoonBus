@@ -2,33 +2,39 @@
 
 크리에이터를 위한 만화, 애니메이션, 영화, 음악 창작 스트리밍 플랫폼.
 
-## Project status
+## Current direction
 
-This repository currently contains the initial database design and a read-only Cloudflare Worker API scaffold. The original HTML prototype has not yet been added to this repository, so the frontend has intentionally not been replaced with a new design.
+The project is moving toward an integrated Firebase + Next.js architecture to reduce deployment and server-management complexity.
 
-## Structure
+- **Next.js** — responsive web application and server-side operations
+- **Firebase App Hosting** — managed hosting and GitHub-connected deployments
+- **Firebase Authentication** — secure account identity; no app-stored passwords
+- **Cloud Firestore** — profiles, channels, works, comments, reactions, subscriptions and activity
+- **Cloud Storage for Firebase** — artwork, thumbnails, PDFs, audio and original uploads
+- **Dedicated video delivery provider (later)** — transcoding, adaptive streaming and live delivery
 
-- `database/schema.sql` — complete initial D1 schema
-- `database/migrations/0001_initial.sql` — initial Wrangler D1 migration
-- `backend/src/index.js` — read-only API scaffold
-- `backend/wrangler.toml` — Worker and D1 binding template
-- `docs/architecture.md` — architecture and security requirements
+The supplied HTML prototype is the design and product reference. Preserve its dark violet/cyan glass visual direction and existing Korean product language while migrating its host-specific data integrations.
 
-## API scaffold
+## Repository status
 
-- `GET /api/health`
-- `GET /api/videos`
-- `GET /api/videos/:id`
-- `GET /api/channels`
+- `main` retains the initial Cloudflare/D1 scaffold as a historical baseline.
+- `feature/firebase-foundation` is the isolated migration branch.
+- `docs/firebase-migration-plan.md` describes the target architecture, data model, security requirements and staged implementation.
+- The supplied HTML currently depends on `claude.use('db')`, `claude.use('user')` and `claude.use('assets')`; these integrations must be replaced before ordinary hosting can run the app.
+- The prototype's client-side password hash is not a production authentication system. Use Firebase Authentication instead.
+- The prototype's upload keyword check is not an actual AI copyright review; membership is also demo-only.
 
-The API requires a D1 binding named `DB`. Configure the actual D1 database ID in your local/deployment configuration; do not commit secrets.
+## Product features in the supplied prototype
 
-## Next steps
+- Home feed and creative library for animation, films and PDF books
+- Work detail, playback, comments, reactions, reports and continue-watching
+- Creator channels, subscriptions, community posts and demo memberships
+- Creator dashboard and upload flow
+- YouTube collaboration area
+- MUSIC ON creator music library
 
-1. Add the supplied HTML prototype to the repository and integrate its layout without losing the existing visual direction.
-2. Create a Cloudflare D1 database and configure the Worker binding.
-3. Apply the initial migration.
-4. Implement secure authentication and ownership checks before enabling uploads, comments, likes, or creator management.
-5. Connect object storage and a real video/live delivery pipeline.
+## Deployment
 
-See [docs/architecture.md](docs/architecture.md).
+Firebase App Hosting can connect to GitHub for managed builds and deployments. App Hosting and Firebase Storage may require the Blaze billing plan; review billing and budgets with an adult account owner before enabling paid usage.
+
+See [docs/firebase-migration-plan.md](docs/firebase-migration-plan.md) for the migration plan. The application is not yet deployed to Firebase; do not treat the plan as a completed deployment.
