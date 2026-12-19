@@ -1,0 +1,11 @@
+name = "hoonbus-api"
+main = "src/index.js"
+compatibility_date = "2026-12-19"
+
+# Create a D1 database first, then replace the placeholder values below.
+# Keep real account IDs and secrets out of source control.
+[[d1_databases]]
+binding = "DB"
+database_name = "hoonbus-db"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+migrations_dir = "../database/migrations"
