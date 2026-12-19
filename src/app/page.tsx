@@ -1,4 +1,4 @@
-import { firebaseProjectId, isFirebaseConfigured } from "@/lib/firebase";
+import { FirebaseStatus } from "@/components/firebase-status";
 
 const categories = ["전체", "애니메이션", "영화·영상", "웹툰·만화", "도서", "음악"];
 
@@ -45,7 +45,7 @@ export default function HomePage() {
 
       <section className="section lower-section" id="library"><div className="section-heading"><div><span className="eyebrow">YOUR UNIVERSE</span><h2>나만의 창작 세계를 만들어 보세요.</h2><p>훈버스의 크리에이터 기능은 차근차근 확장됩니다.</p></div></div><div className="feature-grid"><div className="feature"><span>✦ 01</span><h3>나의 채널</h3><p>작품과 소식을 모아 나만의 채널을 운영하세요.</p></div><div className="feature"><span>✧ 02</span><h3>작품 라이브러리</h3><p>애니메이션, 영상, 도서와 음악을 한곳에서 관리하세요.</p></div><div className="feature" id="music"><span>♫ 03</span><h3>MUSIC ON</h3><p>창작 음악을 발견하고 나만의 사운드를 공유하세요.</p></div></div></section>
 
-      <footer className="footer"><a className="brand" href="#"><span className="brand-mark">H</span><span>HOONIVERSE</span></a><span>© HOONIVERSE · THE CREATOR UNIVERSE</span><span className="system-state">{isFirebaseConfigured ? "FIREBASE READY" : `PROJECT · ${firebaseProjectId ?? "SETUP REQUIRED"}`}</span></footer>
+      <footer className="footer"><a className="brand" href="#"><span className="brand-mark">H</span><span>HOONIVERSE</span></a><span>© HOONIVERSE · THE CREATOR UNIVERSE</span><span className="system-state"><FirebaseStatus /></span></footer>
     </main>
   );
 }
