@@ -43,3 +43,11 @@ jobs:
           channelId: live
           installDependencies: false
           buildCommand: echo "Build already completed"
+
+      - name: Deploy Firestore and Storage security rules
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_HOONIVERSE_6DC53 }}
+        run: |
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT_JSON" > "$RUNNER_TEMP/firebase-service-account.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-service-account.json" >> "$GITHUB_ENV"
+          npx --yes firebase-tools deploy --only firestore:rules,storage --project hooniverse-6dc53 --non-interactive
