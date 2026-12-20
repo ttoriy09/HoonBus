@@ -1,14 +1,15 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import type { FormEvent } from "react";
 import {
   createUserWithEmailAndPassword,
   onAuthStateChanged,
   signInWithEmailAndPassword,
   signOut,
-  updateProfile,
-  User
+  updateProfile
 } from "firebase/auth";
+import type { User } from "firebase/auth";
 import {
   addDoc, collection, getDocs, limit, orderBy, query, serverTimestamp,
   where
@@ -21,7 +22,7 @@ type Work = { id: string; title: string; description: string; category: "anime" 
 
 const categories = [{ id: "all", label: "전체" }, { id: "anime", label: "✨ 창작 애니" }, { id: "movie", label: "🎬 창작 영화" }, { id: "book", label: "📚 PDF 도서" }, { id: "music", label: "🎵 음악" }];
 const categoryName: Record<string, string> = { anime: "창작 애니메이션", movie: "창작 영화", book: "PDF 도서", music: "창작 음악" };
-const youtubeId = (value: string) => value.match(/(?:v=|youtu\\.be\/|embed\/|shorts\/)([\\w-]{11})/)?.[1] ?? (/^[\\w-]{11}$/.test(value) ? value : "");
+const youtubeId = (value: string) => value.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([\w-]{11})/)?.[1] ?? (/^[\w-]{11}$/.test(value) ? value : "");
 
 export function HoonverseApp() {
   const [user, setUser] = useState<User | null>(null);
@@ -158,7 +159,6 @@ export function HoonverseApp() {
   }
 
   const ownChannels = channels.filter((channel) => channel.ownerUid === user?.uid);
-  const featured = works.find((work) => work.category !== "music") ?? works[0];
 
   return (
     <main className="hv-shell">
