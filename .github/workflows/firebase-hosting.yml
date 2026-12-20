@@ -50,5 +50,11 @@ jobs:
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/firebase-service-account.json"
           npx --yes firebase-tools deploy --only firestore:rules,firestore:indexes --project hooniverse-6dc53 --non-interactive
 
-      # Storage rules deployment is deferred until Firebase Storage is initialized
-      # in the Firebase Console. Hosting deployment is independent of Storage setup.
+      - name: Deploy Firebase Storage security rules
+        continue-on-error: true
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_HOONIVERSE_6DC53 }}
+        run: |
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT_JSON" > "$RUNNER_TEMP/firebase-service-account.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/firebase-service-account.json"
+          npx --yes firebase-tools deploy --only storage --project hooniverse-6dc53 --non-interactive || echo "Storage rules deployment skipped: initialize the Storage bucket in Firebase Console first."
