@@ -31,7 +31,7 @@ service cloud.firestore {
         && request.resource.data.name.size() <= 40
         && request.resource.data.description is string
         && request.resource.data.description.size() <= 300;
-      allow update: if ((signedIn() && resource.data.ownerUid == request.auth.uid) || isModerator())
+      allow update: if ((signedIn() && resource.data.ownerUid == request.auth.uid) || isModerator() || (signedIn() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['viewsCount']) && request.resource.data.viewsCount == resource.data.get('viewsCount', 0) + 1))
         && request.resource.data.ownerUid == resource.data.ownerUid;
       allow delete: if (signedIn() && resource.data.ownerUid == request.auth.uid) || isModerator();
     }
