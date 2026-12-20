@@ -240,21 +240,25 @@ export function HoonverseApp() {
     setBusy(true); setNotice("작품 정보를 저장하고 있습니다.");
     try {
       let fileUrl = "";
+      let storagePath = "";
+      const workRef = doc(collection(db, "works"));
       if (sourceType === "file" && file) {
         const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-90);
-        const objectRef = ref(storage, `users/${user.uid}/works/${Date.now()}-${safeName}`);
+        const folder = workVisibility === "private" ? "private-works" : "works";
+        storagePath = "users/" + user.uid + "/" + folder + "/" + workRef.id + "-" + safeName;
+        const objectRef = ref(storage, storagePath);
         await new Promise<void>((resolve, reject) => {
           const task = uploadBytesResumable(objectRef, file, { contentType: file.type });
           task.on("state_changed", (snapshot) => {
             setNotice(`파일 업로드 중 · ${Math.round(snapshot.bytesTransferred / snapshot.totalBytes * 100)}%`);
           }, reject, resolve);
         });
-        fileUrl = await getDownloadURL(objectRef);
+        if (workVisibility !== "private") fileUrl = await getDownloadURL(objectRef);
       }
-      await addDoc(collection(db, "works"), {
+      await setDoc(workRef, {
         title: title.trim(), description: description.trim(), category: uploadCategory,
         channelId, channelName: ownChannel.name, ownerUid: user.uid,
-        ownerName: user.displayName || "크리에이터", fileUrl,
+        ownerName: user.displayName || "크리에이터", fileUrl, storagePath,
         fileType: file?.type ?? "", youtubeId: yt, visibility: workVisibility, published: workVisibility !== "private",
         copyrightDeclaration: "creator-confirmed", copyrightReviewStatus: "precheck-pending",
         copyrightReviewNote: "창작자 권리 확인 완료. AI 기반 자동 판정은 별도 심사 엔진 연결 후 제공됩니다.",
