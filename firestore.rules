@@ -38,10 +38,44 @@ service cloud.firestore {
         && request.resource.data.title.size() <= 80
         && request.resource.data.description is string
         && request.resource.data.description.size() <= 500
-        && request.resource.data.category in ['anime', 'movie', 'book', 'music'];
+        && request.resource.data.category in ['anime', 'movie', 'book', 'music']
+        && request.resource.data.aiUsed is bool;
       allow update: if signedIn() && resource.data.ownerUid == request.auth.uid
         && request.resource.data.ownerUid == resource.data.ownerUid;
       allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
+    }
+
+    match /channelPosts/{postId} {
+      allow read: if resource.data.visibility == 'public';
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.visibility == 'public'
+        && exists(/databases/$(database)/documents/channels/$(request.resource.data.channelId))
+        && get(/databases/$(database)/documents/channels/$(request.resource.data.channelId)).data.ownerUid == request.auth.uid
+        && get(/databases/$(database)/documents/channels/$(request.resource.data.channelId)).data.visibility in ['public', 'unlisted'];
+      allow update, delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
+    }
+
+    match /privateChannelPosts/{postId} {
+      allow read: if signedIn() && resource.data.ownerUid == request.auth.uid;
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.visibility == 'private'
+        && exists(/databases/$(database)/documents/channels/$(request.resource.data.channelId))
+        && get(/databases/$(database)/documents/channels/$(request.resource.data.channelId)).data.ownerUid == request.auth.uid
+        && get(/databases/$(database)/documents/channels/$(request.resource.data.channelId)).data.visibility == 'private';
+      allow update, delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
+    }
+
+    match /channelSubscriptions/{subscriptionId} {
+      allow read: if true;
+      allow create: if signedIn()
+        && request.resource.data.subscriberUid == request.auth.uid
+        && request.resource.data.channelId is string
+        && request.resource.data.ownerUid is string
+        && request.resource.data.ownerUid != request.auth.uid;
+      allow delete: if signedIn() && resource.data.subscriberUid == request.auth.uid;
+      allow update: if false;
     }
 
     match /users/{userId} {
