@@ -1,0 +1,218 @@
+"use client";
+
+import { FormEvent, useEffect, useMemo, useState } from "react";
+import {
+  createUserWithEmailAndPassword,
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  signOut,
+  updateProfile,
+  User
+} from "firebase/auth";
+import {
+  addDoc, collection, getDocs, limit, orderBy, query, serverTimestamp,
+  where
+} from "firebase/firestore";
+import { getDownloadURL, ref, uploadBytesResumable } from "firebase/storage";
+import { auth, db, storage } from "@/lib/firebase";
+
+type Channel = { id: string; name: string; description: string; ownerUid: string; ownerName: string; createdAt?: { seconds: number } };
+type Work = { id: string; title: string; description: string; category: "anime" | "movie" | "book" | "music"; channelId: string; channelName: string; ownerUid: string; ownerName: string; fileUrl?: string; fileType?: string; youtubeId?: string; createdAt?: { seconds: number } };
+
+const categories = [{ id: "all", label: "전체" }, { id: "anime", label: "✨ 창작 애니" }, { id: "movie", label: "🎬 창작 영화" }, { id: "book", label: "📚 PDF 도서" }, { id: "music", label: "🎵 음악" }];
+const categoryName: Record<string, string> = { anime: "창작 애니메이션", movie: "창작 영화", book: "PDF 도서", music: "창작 음악" };
+const youtubeId = (value: string) => value.match(/(?:v=|youtu\\.be\/|embed\/|shorts\/)([\\w-]{11})/)?.[1] ?? (/^[\\w-]{11}$/.test(value) ? value : "");
+
+export function HoonverseApp() {
+  const [user, setUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [mode, setMode] = useState<"login" | "signup">("login");
+  const [showAuth, setShowAuth] = useState(false);
+  const [tab, setTab] = useState<"home" | "channels" | "music" | "my" | "upload">("home");
+  const [category, setCategory] = useState("all");
+  const [search, setSearch] = useState("");
+  const [channels, setChannels] = useState<Channel[]>([]);
+  const [works, setWorks] = useState<Work[]>([]);
+  const [selected, setSelected] = useState<Work | null>(null);
+  const [channelName, setChannelName] = useState("");
+  const [channelDescription, setChannelDescription] = useState("");
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [uploadCategory, setUploadCategory] = useState<"anime" | "movie" | "book" | "music">("anime");
+  const [file, setFile] = useState<File | null>(null);
+  const [youtube, setYoutube] = useState("");
+  const [sourceType, setSourceType] = useState<"file" | "youtube">("file");
+  const [channelId, setChannelId] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [authEmail, setAuthEmail] = useState("");
+  const [authPassword, setAuthPassword] = useState("");
+  const [authName, setAuthName] = useState("");
+
+  useEffect(() => {
+    if (!auth) { setAuthReady(true); return; }
+    return onAuthStateChanged(auth, (nextUser) => { setUser(nextUser); setAuthReady(true); });
+  }, []);
+
+  useEffect(() => {
+    if (!db) return;
+    let active = true;
+    Promise.all([
+      getDocs(query(collection(db, "channels"), orderBy("createdAt", "desc"), limit(60))),
+      getDocs(query(collection(db, "works"), where("published", "==", true), limit(100)))
+    ]).then(([channelSnap, workSnap]) => {
+      if (!active) return;
+      setChannels(channelSnap.docs.map((d) => ({ id: d.id, ...d.data() }) as Channel));
+      setWorks(workSnap.docs.map((d) => ({ id: d.id, ...d.data() }) as Work).sort((a, b) => (b.createdAt?.seconds ?? 0) - (a.createdAt?.seconds ?? 0)));
+    }).catch(() => { if (active) setNotice("콘텐츠를 불러오지 못했습니다. Firebase 설정과 보안 규칙을 확인해 주세요."); });
+    return () => { active = false; };
+  }, [user]);
+
+  const filteredWorks = useMemo(() => works.filter((work) =>
+    (category === "all" || work.category === category) &&
+    (tab !== "music" || work.category === "music") &&
+    (tab === "music" || category === "all" || work.category === category) &&
+    (work.title + work.description + work.ownerName + work.channelName).toLowerCase().includes(search.toLowerCase())
+  ), [works, category, search, tab]);
+
+  async function submitAuth(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!auth) return setNotice("Firebase Authentication 설정이 필요합니다.");
+    setBusy(true);
+    try {
+      if (mode === "signup") {
+        const credential = await createUserWithEmailAndPassword(auth, authEmail.trim(), authPassword);
+        if (authName.trim()) await updateProfile(credential.user, { displayName: authName.trim() });
+        setNotice("훈버스 가입이 완료되었습니다.");
+      } else {
+        await signInWithEmailAndPassword(auth, authEmail.trim(), authPassword);
+        setNotice("로그인되었습니다.");
+      }
+      setShowAuth(false); setAuthPassword("");
+    } catch (error) {
+      const code = (error as { code?: string }).code;
+      setNotice(code === "auth/email-already-in-use" ? "이미 사용 중인 이메일입니다." :
+        code === "auth/weak-password" ? "비밀번호는 6자 이상으로 설정해 주세요." :
+        code === "auth/invalid-credential" ? "이메일 또는 비밀번호를 확인해 주세요." : "인증에 실패했습니다. Firebase Authentication 설정을 확인해 주세요.");
+    } finally { setBusy(false); }
+  }
+
+  async function createChannel(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!user || !db) return setNotice("채널을 만들려면 먼저 로그인해 주세요.");
+    setBusy(true);
+    try {
+      await addDoc(collection(db, "channels"), {
+        name: channelName.trim(), description: channelDescription.trim(),
+        ownerUid: user.uid, ownerName: user.displayName || "크리에이터",
+        createdAt: serverTimestamp()
+      });
+      setChannelName(""); setChannelDescription("");
+      const snap = await getDocs(query(collection(db, "channels"), orderBy("createdAt", "desc"), limit(60)));
+      setChannels(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Channel));
+      setNotice("크리에이터 채널이 개설되었습니다.");
+    } catch { setNotice("채널을 만들지 못했습니다. Firestore 규칙과 로그인을 확인해 주세요."); }
+    finally { setBusy(false); }
+  }
+
+  async function publishWork(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!user || !db || !storage) return setNotice("업로드하려면 로그인 및 Firebase 설정이 필요합니다.");
+    if (!channelId) return setNotice("작품을 게시할 내 채널을 선택해 주세요.");
+    const ownChannel = channels.find((channel) => channel.id === channelId && channel.ownerUid === user.uid);
+    if (!ownChannel) return setNotice("본인이 소유한 채널만 선택할 수 있습니다.");
+    const yt = sourceType === "youtube" ? youtubeId(youtube.trim()) : "";
+    if (sourceType === "youtube" && !yt) return setNotice("올바른 YouTube 영상 주소를 입력해 주세요.");
+    if (sourceType === "file" && !file) return setNotice("업로드할 파일을 선택해 주세요.");
+    if (file && file.size > 55 * 1024 * 1024) return setNotice("파일은 55MB 이하만 업로드할 수 있습니다.");
+    if (uploadCategory === "book" && file && file.type !== "application/pdf") return setNotice("도서는 PDF 파일만 올릴 수 있습니다.");
+    if (uploadCategory !== "book" && uploadCategory !== "music" && file && !["video/mp4", "video/webm"].includes(file.type)) return setNotice("영상은 MP4 또는 WebM 파일만 지원합니다.");
+    if (uploadCategory === "music" && file && !["audio/mpeg", "audio/mp4", "audio/aac", "audio/wav", "audio/ogg", "audio/webm"].includes(file.type)) return setNotice("지원되는 오디오 파일을 선택해 주세요.");
+    setBusy(true); setNotice("작품 정보를 저장하고 있습니다.");
+    try {
+      let fileUrl = "";
+      if (sourceType === "file" && file) {
+        const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-90);
+        const objectRef = ref(storage, `users/${user.uid}/works/${Date.now()}-${safeName}`);
+        await new Promise<void>((resolve, reject) => {
+          const task = uploadBytesResumable(objectRef, file, { contentType: file.type });
+          task.on("state_changed", (snapshot) => {
+            setNotice(`파일 업로드 중 · ${Math.round(snapshot.bytesTransferred / snapshot.totalBytes * 100)}%`);
+          }, reject, resolve);
+        });
+        fileUrl = await getDownloadURL(objectRef);
+      }
+      await addDoc(collection(db, "works"), {
+        title: title.trim(), description: description.trim(), category: uploadCategory,
+        channelId, channelName: ownChannel.name, ownerUid: user.uid,
+        ownerName: user.displayName || "크리에이터", fileUrl,
+        fileType: file?.type ?? "", youtubeId: yt, published: true,
+        createdAt: serverTimestamp()
+      });
+      const snap = await getDocs(query(collection(db, "works"), where("published", "==", true), limit(100)));
+      setWorks(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Work));
+      setTitle(""); setDescription(""); setFile(null); setYoutube("");
+      setNotice("작품이 훈버스에 게시되었습니다."); setTab("home");
+    } catch { setNotice("업로드 또는 저장에 실패했습니다. Storage 권한과 Firebase 설정을 확인해 주세요."); }
+    finally { setBusy(false); }
+  }
+
+  const ownChannels = channels.filter((channel) => channel.ownerUid === user?.uid);
+  const featured = works.find((work) => work.category !== "music") ?? works[0];
+
+  return (
+    <main className="hv-shell">
+      <header className="hv-header">
+        <button className="hv-brand" onClick={() => { setTab("home"); setSelected(null); }}><span className="hv-mark">▶</span><span>훈버스 <b>HOONVERSE</b></span></button>
+        <nav className="hv-desktop-nav"><button onClick={() => setTab("home")}>홈</button><button onClick={() => setTab("channels")}>채널</button><button onClick={() => setTab("music")}>MUSIC ON</button><button onClick={() => setTab("upload")}>작품 업로드</button></nav>
+        <div className="hv-account">{user ? <><span>{user.displayName || user.email}</span><button className="hv-button" onClick={() => auth && signOut(auth)}>로그아웃</button></> : <button className="hv-button hv-primary" onClick={() => { setMode("login"); setShowAuth(true); }}>로그인 / 가입</button>}</div>
+      </header>
+
+      {notice && <button className="hv-notice" onClick={() => setNotice("")}>{notice}　×</button>}
+
+      {selected ? <section className="hv-detail">
+        <button className="hv-button" onClick={() => setSelected(null)}>← 목록으로</button>
+        <div className="hv-player">
+          {selected.youtubeId ? <iframe src={`https://www.youtube-nocookie.com/embed/${selected.youtubeId}`} title={selected.title} allow="encrypted-media; picture-in-picture; fullscreen" allowFullScreen /> :
+            selected.fileType === "application/pdf" ? <iframe src={selected.fileUrl} title={selected.title} /> :
+            selected.category === "music" ? <audio src={selected.fileUrl} controls /> :
+            <video src={selected.fileUrl} controls playsInline />}
+        </div>
+        <span className="hv-eyebrow">{categoryName[selected.category]}</span><h1>{selected.title}</h1><p>{selected.description}</p><p className="hv-muted">{selected.channelName} · {selected.ownerName}</p>
+      </section> : <>
+        {tab === "home" && <section className="hv-hero">
+          <div><span className="hv-eyebrow">THE CREATOR UNIVERSE</span><h1>모든 창작이 모이는<br/><em>크리에이터 유니버스.</em></h1><p>애니메이션 · 영화 · 만화 · 음악<br/>당신의 이야기를 훈버스에서 만나보세요.</p><button className="hv-button hv-primary" onClick={() => document.getElementById("hv-library")?.scrollIntoView({ behavior: "smooth" })}>작품 둘러보기　↘</button></div>
+          <div className="hv-orbit"><div>H<span>+</span></div><i>✦</i></div>
+        </section>}
+        {tab === "channels" && <section className="hv-section"><div className="hv-heading"><div><span className="hv-eyebrow">CREATOR CHANNELS</span><h1>크리에이터 채널</h1><p>좋아하는 창작자의 세계를 만나보세요.</p></div></div>
+          {user && <form className="hv-form hv-channel-form" onSubmit={createChannel}><h2>＋ 내 채널 개설</h2><input value={channelName} onChange={(e) => setChannelName(e.target.value)} required maxLength={40} placeholder="채널 이름"/><textarea value={channelDescription} onChange={(e) => setChannelDescription(e.target.value)} required maxLength={300} placeholder="채널 소개"/><button className="hv-button hv-primary" disabled={busy}>채널 개설</button></form>}
+          <div className="hv-channel-grid">{channels.map((channel) => <article className="hv-channel" key={channel.id}><span className="hv-channel-icon">✦</span><h3>{channel.name}</h3><p>{channel.description}</p><small>{channel.ownerName}</small></article>)}</div>
+        </section>}
+        {tab === "upload" && <section className="hv-section"><div className="hv-heading"><span className="hv-eyebrow">CREATOR STUDIO</span><h1>작품 업로드</h1><p>본인 채널에 창작 작품을 게시하세요.</p></div>
+          {!user ? <button className="hv-button hv-primary" onClick={() => { setMode("login"); setShowAuth(true); }}>로그인 후 업로드하기</button> : ownChannels.length === 0 ? <div className="hv-form"><p>작품을 올리기 전에 크리에이터 채널을 먼저 개설해 주세요.</p><button className="hv-button hv-primary" onClick={() => setTab("channels")}>채널 개설하기</button></div> :
+          <form className="hv-form hv-upload-form" onSubmit={publishWork}>
+            <label>게시할 채널<select value={channelId} onChange={(e) => setChannelId(e.target.value)} required><option value="">채널 선택</option>{ownChannels.map((channel) => <option key={channel.id} value={channel.id}>{channel.name}</option>)}</select></label>
+            <label>작품 유형<select value={uploadCategory} onChange={(e) => setUploadCategory(e.target.value as typeof uploadCategory)}><option value="anime">창작 애니메이션</option><option value="movie">창작 영화</option><option value="book">PDF 도서</option><option value="music">창작 음악</option></select></label>
+            <label>작품 제목<input value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={80}/></label>
+            <label>작품 소개<textarea value={description} onChange={(e) => setDescription(e.target.value)} required maxLength={500}/></label>
+            <label>등록 방식<select value={sourceType} onChange={(e) => setSourceType(e.target.value as typeof sourceType)}><option value="file">파일 업로드</option><option value="youtube">YouTube 링크</option></select></label>
+            {sourceType === "file" ? <label>파일 선택<input type="file" accept={uploadCategory === "book" ? "application/pdf" : uploadCategory === "music" ? "audio/*" : "video/mp4,video/webm"} onChange={(e) => setFile(e.target.files?.[0] ?? null)} required/><small>최대 55MB · 영상 MP4/WebM · 도서 PDF · 음악 오디오</small></label> : <label>YouTube 주소<input value={youtube} onChange={(e) => setYoutube(e.target.value)} placeholder="https://www.youtube.com/watch?v=..." required/></label>}
+            <button className="hv-button hv-primary" disabled={busy}>{busy ? "처리 중..." : "작품 게시하기"}</button>
+          </form>}
+        </section>}
+        {tab === "my" && <section className="hv-section"><span className="hv-eyebrow">MY HOONVERSE</span><h1>MY</h1>{user ? <div className="hv-form"><h2>{user.displayName || "훈버스 크리에이터"}</h2><p>{user.email}</p><p>내 채널 {ownChannels.length}개 · 공개 작품 {works.filter((work) => work.ownerUid === user.uid).length}개</p><button className="hv-button" onClick={() => auth && signOut(auth)}>로그아웃</button></div> : <button className="hv-button hv-primary" onClick={() => { setMode("login"); setShowAuth(true); }}>로그인 / 회원가입</button>}</section>}
+        {(tab === "home" || tab === "music") && <section className="hv-section" id="hv-library"><div className="hv-heading"><span className="hv-eyebrow">{tab === "music" ? "MUSIC ON" : "DISCOVER"}</span><h2>{tab === "music" ? "창작 음악 라이브러리" : "창작 라이브러리"}</h2><p>{tab === "music" ? "크리에이터의 오리지널 사운드를 만나보세요." : "새로운 작품과 크리에이터를 발견하세요."}</p></div>
+          <div className="hv-filters">{(tab === "music" ? [categories[4]] : categories).map((item) => <button key={item.id} className={category === item.id ? "active" : ""} onClick={() => setCategory(item.id)}>{item.label}</button>)}<input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="작품명, 크리에이터 검색"/></div>
+          <div className="hv-work-grid">{filteredWorks.map((work) => <button className="hv-work-card" key={work.id} onClick={() => setSelected(work)}><span className={`hv-art ${work.category}`}>{work.category === "music" ? "♫" : work.category === "book" ? "▤" : "▶"}</span><span className="hv-work-type">{categoryName[work.category]}</span><b>{work.title}</b><small>{work.channelName} · {work.ownerName}</small><p>{work.description}</p></button>)}</div>
+          {filteredWorks.length === 0 && <div className="hv-empty">{authReady ? "아직 공개된 작품이 없습니다. 첫 번째 작품을 올려보세요!" : "훈버스를 불러오는 중..."}</div>}
+        </section>}
+        {tab === "home" && <section className="hv-creator-banner"><span className="hv-eyebrow">FOR CREATORS</span><h2>당신의 창작을 위한<br/><em>새로운 무대.</em></h2><p>작품을 공개하고 나만의 채널을 운영해 보세요.</p><button className="hv-button hv-primary" onClick={() => setTab("upload")}>크리에이터 시작하기 ↗</button></section>}
+      </>}
+
+      <nav className="hv-bottom-nav"><button className={tab === "home" ? "active" : ""} onClick={() => { setTab("home"); setSelected(null); }}>🏠<small>홈</small></button><button className={tab === "channels" ? "active" : ""} onClick={() => { setTab("channels"); setSelected(null); }}>📺<small>채널</small></button><button className="hv-add" onClick={() => { setTab("upload"); setSelected(null); }}>＋</button><button className={tab === "music" ? "active" : ""} onClick={() => { setTab("music"); setCategory("music"); setSelected(null); }}>🎵<small>뮤직온</small></button><button className={tab === "my" ? "active" : ""} onClick={() => { setTab("my"); setSelected(null); }}>👤<small>MY</small></button></nav>
+
+      {showAuth && <div className="hv-modal-backdrop" onClick={() => setShowAuth(false)}><section className="hv-modal" onClick={(e) => e.stopPropagation()}><button className="hv-close" onClick={() => setShowAuth(false)}>×</button><span className="hv-eyebrow">WELCOME TO HOONVERSE</span><h2>{mode === "signup" ? "회원가입" : "로그인"}</h2><form onSubmit={submitAuth}>{mode === "signup" && <input value={authName} onChange={(e) => setAuthName(e.target.value)} placeholder="닉네임" maxLength={20} required/>}<input type="email" value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} placeholder="이메일" required/><input type="password" value={authPassword} onChange={(e) => setAuthPassword(e.target.value)} placeholder="비밀번호 (6자 이상)" minLength={6} required/><button className="hv-button hv-primary" disabled={busy}>{busy ? "처리 중..." : mode === "signup" ? "가입하기" : "로그인"}</button></form><p>{mode === "signup" ? "이미 계정이 있나요?" : "처음 방문하셨나요?"} <button onClick={() => setMode(mode === "signup" ? "login" : "signup")}>{mode === "signup" ? "로그인" : "회원가입"}</button></p></section></div>}
+      <footer className="hv-footer">훈버스 HOONVERSE · HOON 카툰 스튜디오 × 또리 비디오</footer>
+    </main>
+  );
+}
