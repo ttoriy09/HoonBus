@@ -9,8 +9,11 @@ service cloud.firestore {
     }
 
     match /channels/{channelId} {
-      allow read: if true;
+      allow read: if resource.data.visibility == 'public'
+        || resource.data.visibility == 'unlisted'
+        || (signedIn() && resource.data.ownerUid == request.auth.uid);
       allow create: if signedIn()
+        && request.resource.data.visibility in ['public', 'unlisted', 'private']
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0
@@ -23,9 +26,11 @@ service cloud.firestore {
     }
 
     match /works/{workId} {
-      allow read: if resource.data.published == true
+      allow read: if resource.data.visibility in ['public', 'unlisted']
         || (signedIn() && resource.data.ownerUid == request.auth.uid);
       allow create: if signedIn()
+        && request.resource.data.visibility in ['public', 'unlisted', 'private']
+        && request.resource.data.published == (request.resource.data.visibility != 'private')
         && request.resource.data.ownerUid == request.auth.uid
         && ownsChannel(request.resource.data.channelId)
         && request.resource.data.title is string
