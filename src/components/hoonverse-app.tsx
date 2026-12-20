@@ -293,6 +293,24 @@ export function HoonverseApp() {
   }, [user]);
 
   useEffect(() => {
+    if (!user || !db) { setMyReactions({}); return; }
+    let active = true;
+    Promise.all([
+      getDocs(query(collection(db,"shortReactions"),where("userUid","==",user.uid),limit(300))),
+      getDocs(query(collection(db,"commentReactions"),where("userUid","==",user.uid),limit(300))),
+      getDocs(query(collection(db,"communityReactions"),where("userUid","==",user.uid),limit(300)))
+    ]).then(([shortsSnap,commentsSnap,communitySnap]) => {
+      if (!active) return;
+      const next:Record<string,"like"|"dislike"> = {};
+      shortsSnap.docs.forEach(d=>{const x=d.data();next["short_"+x.shortId]=x.kind;});
+      commentsSnap.docs.forEach(d=>{const x=d.data();next["comment_"+x.commentId]=x.kind;});
+      communitySnap.docs.forEach(d=>{const x=d.data();next["community_"+x.postId]=x.kind;});
+      setMyReactions(next);
+    }).catch(()=>undefined);
+    return () => { active = false; };
+  }, [user]);
+
+  useEffect(() => {
     if (!isStaff || !db || tab !== "admin") return;
     let active = true;
     Promise.all([
