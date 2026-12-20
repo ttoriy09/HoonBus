@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { confirmPasswordReset, sendPasswordResetEmail, verifyPasswordResetCode } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 
@@ -67,7 +68,7 @@ export default function ResetPasswordPage() {
     } finally { setBusy(false); }
   }
 
-  return <main className="hv-document-shell"><a className="hv-document-back" href="/">← 훈버스로 돌아가기</a>
+  return <main className="hv-document-shell"><Link className="hv-document-back" href="/">← 훈버스로 돌아가기</Link>
     <section className="hv-document" style={{ maxWidth: 560, margin: "55px auto" }}>
       <span className="hv-eyebrow">HOONVERSE ACCOUNT SECURITY</span>
       <h1>비밀번호 재설정</h1>
