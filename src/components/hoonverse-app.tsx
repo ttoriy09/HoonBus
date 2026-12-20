@@ -58,7 +58,7 @@ export function HoonverseApp() {
   const [authReady, setAuthReady] = useState(false);
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [showAuth, setShowAuth] = useState(false);
-  const [tab, setTab] = useState<"home" | "channels" | "music" | "my" | "upload" | "announcements" | "shorts" | "qna" | "support">("home");
+  const [tab, setTab] = useState<"home" | "channels" | "music" | "my" | "upload" | "announcements" | "shorts" | "qna" | "support" | "notifications" | "admin">("home");
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [selectedChannelId, setSelectedChannelId] = useState<string | null>(null);
   const [channelSection, setChannelSection] = useState<"works" | "community" | "membership" | "settings">("works");
@@ -130,6 +130,12 @@ export function HoonverseApp() {
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmNewPassword, setConfirmNewPassword] = useState("");
+  const [isStaff, setIsStaff] = useState(false);
+  const [notifications, setNotifications] = useState<Array<{id:string;title:string;message:string;type:string;read:boolean;createdAt?:{seconds:number};link?:string}>>([]);
+  const [reviewWorks, setReviewWorks] = useState<Work[]>([]);
+  const [reviewShorts, setReviewShorts] = useState<ShortVideo[]>([]);
+  const [reviewReports, setReviewReports] = useState<Array<{id:string;contentType:string;contentId:string;reason:string;reasonCategory:string;reporterUid:string;status:string}>>([]);
+  const unreadCount = notifications.filter((item) => !item.read).length;
 
   useEffect(() => {
     const savedTheme = window.localStorage.getItem("hoonverse-theme");
@@ -273,6 +279,34 @@ export function HoonverseApp() {
   }, [user]);
 
   useEffect(() => {
+    if (!user || !db) { setIsStaff(false); setNotifications([]); return; }
+    let active = true;
+    getDoc(doc(db, "users", user.uid)).then((snap) => {
+      if (active) setIsStaff(user.email === "hanchaeho0914@gmail.com" || ["admin","moderator"].includes(String(snap.data()?.role ?? "")));
+    }).catch(() => { if (active) setIsStaff(user.email === "hanchaeho0914@gmail.com"); });
+    getDocs(query(collection(db, "notifications"), where("recipientUid", "==", user.uid), limit(60))).then((snap) => {
+      if (active) setNotifications(snap.docs.map((d) => ({id:d.id,...d.data()} as {id:string;title:string;message:string;type:string;read:boolean;createdAt?:{seconds:number};link?:string})).sort((a,b)=>(b.createdAt?.seconds??0)-(a.createdAt?.seconds??0)));
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [user]);
+
+  useEffect(() => {
+    if (!isStaff || !db || tab !== "admin") return;
+    let active = true;
+    Promise.all([
+      getDocs(query(collection(db,"works"),where("moderationStatus","in",["manual_review","pending"]),limit(100))),
+      getDocs(query(collection(db,"shorts"),where("moderationStatus","in",["manual_review","pending"]),limit(100))),
+      getDocs(query(collection(db,"contentReports"),where("status","==","pending"),limit(100)))
+    ]).then(([w,s,r]) => {
+      if (!active) return;
+      setReviewWorks(w.docs.map(d=>({id:d.id,...d.data()} as Work)));
+      setReviewShorts(s.docs.map(d=>({id:d.id,...d.data()} as ShortVideo)));
+      setReviewReports(r.docs.map(d=>({id:d.id,...d.data()} as {id:string;contentType:string;contentId:string;reason:string;reasonCategory:string;reporterUid:string;status:string})));
+    }).catch(()=>{if(active)setNotice("운영 심사 자료를 불러오지 못했습니다. 관리자 권한과 Firestore 규칙을 확인해 주세요.");});
+    return () => { active = false; };
+  }, [isStaff,tab]);
+
+  useEffect(() => {
     setProfileName(user?.displayName ?? "");
     setProfilePhotoUrl(user?.photoURL ?? "");
     setProfilePhotoFile(null);
@@ -289,6 +323,29 @@ export function HoonverseApp() {
     (tab === "music" || category === "all" || work.category === category) &&
     (work.title + work.description + work.ownerName + work.channelName).toLowerCase().includes(search.toLowerCase())
   ), [works, category, search, tab]);
+
+  async function sendNotification(recipientUid:string,title:string,message:string,type:string,link="") {
+    if (!db || !user || !recipientUid || recipientUid === user.uid) return;
+    try { await addDoc(collection(db,"notifications"),{recipientUid,senderUid:user.uid,title:title.slice(0,80),message:message.slice(0,240),type,link,read:false,createdAt:serverTimestamp()}); } catch { /* optional notification */ }
+  }
+  async function markNotificationRead(id:string) {
+    if(!db)return;
+    try { await updateDoc(doc(db,"notifications",id),{read:true,readAt:serverTimestamp()}); setNotifications(items=>items.map(item=>item.id===id?{...item,read:true}:item)); } catch { setNotice("알림을 읽음 처리하지 못했습니다."); }
+  }
+  async function reviewWork(work:Work,decision:"approved"|"rejected") {
+    if(!db||!isStaff)return;
+    const note=decision==="approved"?"운영자 심사를 통과했습니다.":"운영자 심사에서 게시가 보류되었습니다.";
+    try { await updateDoc(doc(db,"works",work.id),{moderationStatus:decision,moderationNote:note,published:decision==="approved"&&work.visibility!=="private",visibility:decision==="rejected"?"private":work.visibility,reviewedAt:serverTimestamp(),reviewedBy:user?.uid??""}); setReviewWorks(items=>items.filter(x=>x.id!==work.id)); await sendNotification(work.ownerUid,"작품 심사 결과",note,"moderation","?work="+work.id); } catch { setNotice("작품 심사 결과 저장에 실패했습니다."); }
+  }
+  async function reviewShort(item:ShortVideo,decision:"approved"|"rejected") {
+    if(!db||!isStaff)return;
+    const note=decision==="approved"?"숏카 심사를 통과했습니다.":"숏카 심사에서 게시가 보류되었습니다.";
+    try { await updateDoc(doc(db,"shorts",item.id),{moderationStatus:decision,moderationNote:note,reviewedAt:serverTimestamp(),reviewedBy:user?.uid??""}); setReviewShorts(items=>items.filter(x=>x.id!==item.id)); await sendNotification(item.ownerUid,"숏카 심사 결과",note,"moderation","?short="+item.id); } catch { setNotice("숏카 심사 결과 저장에 실패했습니다."); }
+  }
+  async function resolveReport(item:{id:string},status:"resolved"|"dismissed") {
+    if(!db||!isStaff)return;
+    try { await updateDoc(doc(db,"contentReports",item.id),{status,reviewedBy:user?.uid??"",reviewedAt:serverTimestamp()}); setReviewReports(items=>items.filter(x=>x.id!==item.id)); } catch { setNotice("신고 처리 결과 저장에 실패했습니다."); }
+  }
 
   async function submitAuth(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
