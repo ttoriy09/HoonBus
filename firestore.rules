@@ -42,7 +42,7 @@ service cloud.firestore {
         || isModerator();
       allow create: if signedIn()
         && request.resource.data.visibility in ['public', 'unlisted', 'private']
-        && request.resource.data.published == (request.resource.data.visibility != 'private')
+        && request.resource.data.published == (request.resource.data.visibility != 'private' && request.resource.data.moderationStatus == 'approved')
         && request.resource.data.ownerUid == request.auth.uid
         && ownsChannel(request.resource.data.channelId)
         && request.resource.data.title is string
