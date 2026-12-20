@@ -53,7 +53,7 @@ service cloud.firestore {
     }
 
     match /channelPosts/{postId} {
-      allow read: if resource.data.visibility == 'public';
+      allow read: if resource.data.visibility == 'public' || isOwnerAdmin();
       allow create: if signedIn()
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.visibility == 'public'
@@ -64,7 +64,7 @@ service cloud.firestore {
     }
 
     match /privateChannelPosts/{postId} {
-      allow read: if signedIn() && resource.data.ownerUid == request.auth.uid;
+      allow read: if (signedIn() && resource.data.ownerUid == request.auth.uid) || isOwnerAdmin();
       allow create: if signedIn()
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.visibility == 'private'
@@ -150,7 +150,7 @@ service cloud.firestore {
         && request.resource.data.text is string
         && request.resource.data.text.size() > 0
         && request.resource.data.text.size() <= 1000;
-      allow update, delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
+      allow update, delete: if (signedIn() && resource.data.ownerUid == request.auth.uid) || isOwnerAdmin();
     }
 
     match /contentReports/{reportId} {
