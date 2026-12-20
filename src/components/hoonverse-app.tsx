@@ -14,7 +14,7 @@ import {
 } from "firebase/auth";
 import type { User } from "firebase/auth";
 import {
-  addDoc, collection, getDocs, limit, orderBy, query, serverTimestamp,
+  addDoc, collection, getDoc, getDocs, limit, orderBy, query, serverTimestamp,
   where, doc, setDoc, deleteDoc, updateDoc
 } from "firebase/firestore";
 import { getDownloadURL, ref, uploadBytesResumable, listAll, deleteObject } from "firebase/storage";
@@ -87,6 +87,24 @@ export function HoonverseApp() {
   useEffect(() => {
     window.localStorage.setItem("hoonverse-theme", theme);
   }, [theme]);
+
+  useEffect(() => {
+    const channelFromLink = new URLSearchParams(window.location.search).get("channel");
+    if (!channelFromLink || !db) return;
+    let active = true;
+    getDoc(doc(db, "channels", channelFromLink)).then((snap) => {
+      if (!active || !snap.exists()) return;
+      const channel = { id: snap.id, ...snap.data() } as Channel;
+      if (channel.visibility === "private" && channel.ownerUid !== user?.uid) {
+        setNotice("비공개 채널은 소유자만 볼 수 있습니다.");
+        return;
+      }
+      setChannels((items) => items.some((item) => item.id === channel.id) ? items.map((item) => item.id === channel.id ? channel : item) : [...items, channel]);
+      setSelectedChannelId(channel.id);
+      setTab("channels");
+    }).catch(() => { if (active) setNotice("채널 링크를 열지 못했습니다."); });
+    return () => { active = false; };
+  }, [user]);
 
   useEffect(() => {
     if (!auth) { setAuthReady(true); return; }
@@ -343,6 +361,17 @@ export function HoonverseApp() {
   const ownChannels = channels.filter((channel) => channel.ownerUid === user?.uid);
   const selectedChannel = channels.find((channel) => channel.id === selectedChannelId) ?? null;
 
+  function openChannel(channelId: string) {
+    setSelectedChannelId(channelId);
+    setChannelSection("works");
+    window.history.replaceState({}, "", `${window.location.pathname}?channel=${encodeURIComponent(channelId)}`);
+  }
+
+  function closeChannel() {
+    setSelectedChannelId(null);
+    window.history.replaceState({}, "", window.location.pathname);
+  }
+
   async function updateChannelVisibility(channel: Channel, visibility: Channel["visibility"]) {
     if (!user || !db || channel.ownerUid !== user.uid) return;
     setBusy(true);
@@ -529,11 +558,11 @@ export function HoonverseApp() {
         </div>
         <span className="hv-eyebrow">{categoryName[selected.category]}</span><h1>{selected.title}</h1><p>{selected.description}</p><p className="hv-muted">{selected.channelName} · {selected.ownerName}</p>{selected.aiUsed && <span className="hv-ai-badge">AI 활용 작품</span>}
       </section> : selectedChannel ? <section className="hv-channel-page">
-        <button className="hv-button" onClick={() => setSelectedChannelId(null)}>← 채널 목록</button>
+        <button className="hv-button" onClick={closeChannel}>← 채널 목록</button>
         <div className="hv-channel-cover" style={selectedChannel.bannerURL ? { backgroundImage: `linear-gradient(90deg,rgba(10,20,40,.72),rgba(10,20,40,.18)),url("${selectedChannel.bannerURL}")` } : undefined}>
           {selectedChannel.avatarURL ? <img src={selectedChannel.avatarURL} alt="" className="hv-avatar hv-avatar-large"/> : <span className="hv-avatar hv-avatar-large">H</span>}
           <div><span className="hv-eyebrow">HOONVERSE CHANNEL</span><h1>{selectedChannel.name}</h1><p>{selectedChannel.description}</p><small>채널 소식과 작품을 만나보세요</small></div>
-          {user?.uid !== selectedChannel.ownerUid && <button className="hv-button hv-primary" onClick={() => toggleChannelSubscription(selectedChannel)}>{subscribedChannelIds.includes(selectedChannel.id) ? "구독 중" : "채널 구독"}</button>}
+          {user?.uid !== selectedChannel.ownerUid && <button className="hv-button hv-primary" onClick={() => toggleChannelSubscription(selectedChannel)}>{subscribedChannelIds.includes(selectedChannel.id) ? "구독 중" : "채널 구독"}</button>}<button className="hv-button hv-channel-share" onClick={() => navigator.clipboard.writeText(window.location.origin + window.location.pathname + "?channel=" + selectedChannel.id).then(() => setNotice("채널 공유 링크를 복사했습니다.")).catch(() => setNotice("링크 복사에 실패했습니다. 주소창의 URL을 복사해 주세요."))}>채널 링크 공유</button>
         </div>
         <nav className="hv-channel-tabs"><button className={channelSection === "works" ? "active" : ""} onClick={() => setChannelSection("works")}>작품</button><button className={channelSection === "community" ? "active" : ""} onClick={() => setChannelSection("community")}>커뮤니티</button><button className={channelSection === "membership" ? "active" : ""} onClick={() => setChannelSection("membership")}>멤버십</button>{user?.uid === selectedChannel.ownerUid && <button className={channelSection === "settings" ? "active" : ""} onClick={() => { setMembershipTiers(selectedChannel.membershipTiers?.length ? selectedChannel.membershipTiers : [{ id: "tier-1", name: "서포터", price: 4900, description: "창작 활동을 응원하는 멤버십" }]); setChannelSection("settings"); }}>채널 설정</button>}</nav>
         {channelSection === "works" && <div className="hv-channel-content"><h2>채널 작품</h2><div className="hv-work-grid">{works.filter((work) => work.channelId === selectedChannel.id && (work.visibility === "public" || work.visibility === "unlisted")).map((work) => <button className="hv-work-card" key={work.id} onClick={() => setSelected(work)}><span className={`hv-art ${work.category}`}>{work.category === "music" ? "♫" : work.category === "book" ? "▤" : work.category === "movie" ? "▣" : "✧"}</span><span className="hv-work-type">{categoryName[work.category]}</span>{work.aiUsed && <span className="hv-ai-badge">AI 활용</span>}<b>{work.title}</b>{work.aiUsed && <span className="hv-ai-badge">AI 활용</span>}<p>{work.description}</p></button>)}</div>{works.filter((work) => work.channelId === selectedChannel.id).length === 0 && <p className="hv-muted">아직 등록된 작품이 없습니다.</p>}</div>}
@@ -547,7 +576,7 @@ export function HoonverseApp() {
         </section>}
         {tab === "channels" && <section className="hv-section"><div className="hv-heading"><div><span className="hv-eyebrow">CREATOR CHANNELS</span><h1>크리에이터 채널</h1><p>좋아하는 창작자의 세계를 만나보세요.</p></div></div>
           {user ? <form className="hv-form hv-channel-form" onSubmit={createChannel}><h2>＋ 내 채널 개설</h2><input value={channelName} onChange={(e) => setChannelName(e.target.value)} required maxLength={40} placeholder="채널 이름"/><textarea value={channelDescription} onChange={(e) => setChannelDescription(e.target.value)} required maxLength={300} placeholder="채널 소개"/><label>채널 공개 범위<select value={channelVisibility} onChange={(e) => setChannelVisibility(e.target.value as typeof channelVisibility)}><option value="public">공개 — 채널 목록과 검색에 표시</option><option value="unlisted">일부 공개 — 전체 목록에서 숨김</option><option value="private">비공개 — 나만 보기</option></select></label><small>일부 공개 채널은 전체 채널 목록에서 숨겨집니다.</small><button className="hv-button hv-primary" type="submit" disabled={busy || !channelName.trim() || !channelDescription.trim()}>{busy ? "개설 중..." : "채널 개설"}</button></form> : <button className="hv-button hv-primary" onClick={() => { setMode("login"); setShowAuth(true); }}>로그인 후 채널 개설하기</button>}
-          <div className="hv-channel-grid">{channels.filter((channel) => channel.visibility === "public" || channel.ownerUid === user?.uid).map((channel) => <article className="hv-channel" key={channel.id}><div className="hv-channel-banner" style={channel.bannerURL ? { backgroundImage: `linear-gradient(0deg,rgba(8,5,20,.72),rgba(8,5,20,.08)),url("${channel.bannerURL}")` } : undefined}>{channel.avatarURL ? <img className="hv-avatar hv-avatar-large" src={channel.avatarURL} alt="채널 프로필"/> : <span className="hv-avatar hv-avatar-large hv-avatar-fallback">✦</span>}</div><div className="hv-channel-owner"><small>{channel.ownerName} · {channel.visibility === "private" ? "비공개" : channel.visibility === "unlisted" ? "일부 공개" : "공개"}</small></div><h3>{channel.name}</h3><p>{channel.description}</p>{user && channel.ownerUid === user.uid && <div className="hv-channel-image-tools"><label>프로필 사진<input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={(e) => updateChannelArtwork(channel,"avatar",e.target.files?.[0] ?? null)}/></label><label>배경 사진<input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={(e) => updateChannelArtwork(channel,"banner",e.target.files?.[0] ?? null)}/></label></div>}{user && channel.ownerUid !== user.uid && <button className={`hv-button ${followingIds.includes(channel.ownerUid) ? "" : "hv-primary"}`} onClick={() => toggleFollow(channel)}>{followingIds.includes(channel.ownerUid) ? "팔로우 중 · 취소" : "＋ 팔로우"}</button>}{channel.ownerUid === user?.uid && <small className="hv-own-label">내 채널</small>}<button className="hv-button hv-channel-open" onClick={() => { setSelectedChannelId(channel.id); setChannelSection("works"); }}>채널 보기</button></article>)}</div>
+          <div className="hv-channel-grid">{channels.filter((channel) => channel.visibility === "public" || channel.ownerUid === user?.uid).map((channel) => <article className="hv-channel" key={channel.id}><div className="hv-channel-banner" style={channel.bannerURL ? { backgroundImage: `linear-gradient(0deg,rgba(8,5,20,.72),rgba(8,5,20,.08)),url("${channel.bannerURL}")` } : undefined}>{channel.avatarURL ? <img className="hv-avatar hv-avatar-large" src={channel.avatarURL} alt="채널 프로필"/> : <span className="hv-avatar hv-avatar-large hv-avatar-fallback">✦</span>}</div><div className="hv-channel-owner"><small>{channel.ownerName} · {channel.visibility === "private" ? "비공개" : channel.visibility === "unlisted" ? "일부 공개" : "공개"}</small></div><h3>{channel.name}</h3><p>{channel.description}</p>{user && channel.ownerUid === user.uid && <div className="hv-channel-image-tools"><label>프로필 사진<input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={(e) => updateChannelArtwork(channel,"avatar",e.target.files?.[0] ?? null)}/></label><label>배경 사진<input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={(e) => updateChannelArtwork(channel,"banner",e.target.files?.[0] ?? null)}/></label></div>}{user && channel.ownerUid !== user.uid && <button className={`hv-button ${followingIds.includes(channel.ownerUid) ? "" : "hv-primary"}`} onClick={() => toggleFollow(channel)}>{followingIds.includes(channel.ownerUid) ? "팔로우 중 · 취소" : "＋ 팔로우"}</button>}{channel.ownerUid === user?.uid && <small className="hv-own-label">내 채널</small>}<button className="hv-button hv-channel-open" onClick={() => openChannel(channel.id)}>채널 보기</button></article>)}</div>
         </section>}
         {tab === "upload" && <section className="hv-section"><div className="hv-heading"><span className="hv-eyebrow">CREATOR STUDIO</span><h1>작품 업로드</h1><p>본인 채널에 창작 작품을 게시하세요.</p></div>
           {!user ? <button className="hv-button hv-primary" onClick={() => { setMode("login"); setShowAuth(true); }}>로그인 후 업로드하기</button> : ownChannels.length === 0 ? <div className="hv-form"><p>작품을 올리기 전에 크리에이터 채널을 먼저 개설해 주세요.</p><button className="hv-button hv-primary" onClick={() => setTab("channels")}>채널 개설하기</button></div> :
