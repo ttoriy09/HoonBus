@@ -38,8 +38,7 @@ service cloud.firestore {
         && request.resource.data.title.size() <= 80
         && request.resource.data.description is string
         && request.resource.data.description.size() <= 500
-        && request.resource.data.category in ['anime', 'movie', 'book', 'music']
-        && request.resource.data.published == true;
+        && request.resource.data.category in ['anime', 'movie', 'book', 'music'];
       allow update: if signedIn() && resource.data.ownerUid == request.auth.uid
         && request.resource.data.ownerUid == resource.data.ownerUid;
       allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
