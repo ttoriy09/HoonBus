@@ -16,7 +16,8 @@ service cloud.firestore {
     match /channels/{channelId} {
       allow read: if resource.data.visibility == 'public'
         || resource.data.visibility == 'unlisted'
-        || (signedIn() && resource.data.ownerUid == request.auth.uid);
+        || (signedIn() && resource.data.ownerUid == request.auth.uid)
+        || isOwnerAdmin();
       allow create: if signedIn()
         && request.resource.data.visibility in ['public', 'unlisted', 'private']
         && request.resource.data.ownerUid == request.auth.uid
@@ -25,9 +26,9 @@ service cloud.firestore {
         && request.resource.data.name.size() <= 40
         && request.resource.data.description is string
         && request.resource.data.description.size() <= 300;
-      allow update: if signedIn() && resource.data.ownerUid == request.auth.uid
+      allow update: if ((signedIn() && resource.data.ownerUid == request.auth.uid) || isOwnerAdmin())
         && request.resource.data.ownerUid == resource.data.ownerUid;
-      allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
+      allow delete: if (signedIn() && resource.data.ownerUid == request.auth.uid) || isOwnerAdmin();
     }
 
     match /works/{workId} {
@@ -59,7 +60,7 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/channels/$(request.resource.data.channelId))
         && get(/databases/$(database)/documents/channels/$(request.resource.data.channelId)).data.ownerUid == request.auth.uid
         && get(/databases/$(database)/documents/channels/$(request.resource.data.channelId)).data.visibility in ['public', 'unlisted'];
-      allow update, delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
+      allow update, delete: if (signedIn() && resource.data.ownerUid == request.auth.uid) || isOwnerAdmin();
     }
 
     match /privateChannelPosts/{postId} {
@@ -70,7 +71,7 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/channels/$(request.resource.data.channelId))
         && get(/databases/$(database)/documents/channels/$(request.resource.data.channelId)).data.ownerUid == request.auth.uid
         && get(/databases/$(database)/documents/channels/$(request.resource.data.channelId)).data.visibility == 'private';
-      allow update, delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
+      allow update, delete: if (signedIn() && resource.data.ownerUid == request.auth.uid) || isOwnerAdmin();
     }
 
     match /channelSubscriptions/{subscriptionId} {
@@ -97,7 +98,7 @@ service cloud.firestore {
         && request.resource.data.caption.size() <= 500
         && request.resource.data.channelId is string
         && ownsChannel(request.resource.data.channelId);
-      allow update, delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
+      allow update, delete: if (signedIn() && resource.data.ownerUid == request.auth.uid) || isOwnerAdmin();
     }
 
     match /workReactions/{reactionId} {
