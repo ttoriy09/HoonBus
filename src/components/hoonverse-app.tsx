@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import {
   createUserWithEmailAndPassword,
+  sendPasswordResetEmail,
   onAuthStateChanged,
   signInWithEmailAndPassword,
   signOut,
@@ -54,6 +55,8 @@ export function HoonverseApp() {
   const [authName, setAuthName] = useState("");
   const [profileName, setProfileName] = useState("");
   const [profileBio, setProfileBio] = useState("");
+  const [profilePhotoUrl, setProfilePhotoUrl] = useState("");
+  const [profilePhotoFile, setProfilePhotoFile] = useState<File | null>(null);
   const [followingIds, setFollowingIds] = useState<string[]>([]);
   const [deletePassword, setDeletePassword] = useState("");
 
@@ -85,6 +88,8 @@ export function HoonverseApp() {
 
   useEffect(() => {
     setProfileName(user?.displayName ?? "");
+    setProfilePhotoUrl(user?.photoURL ?? "");
+    setProfilePhotoFile(null);
     if (!user || !db) { setProfileBio(""); return; }
     getDocs(query(collection(db, "users"), where("__name__", "==", user.uid)))
       .then((snap) => setProfileBio(snap.docs[0]?.data().bio ?? ""))
@@ -128,6 +133,23 @@ export function HoonverseApp() {
         "auth/api-key-not-valid.-please-pass-a-valid-api-key.": "Firebase 웹 앱 API 키 설정을 확인해야 합니다."
       };
       setNotice(messages[code] ?? `인증에 실패했습니다. 오류 코드: ${code || "확인 불가"} — Firebase Authentication 설정을 확인해 주세요.`);
+    } finally { setBusy(false); }
+  }
+
+  async function resetPassword() {
+    if (!auth) return setNotice("Firebase Authentication 설정이 필요합니다.");
+    const email = authEmail.trim();
+    if (!email) return setNotice("비밀번호 재설정 링크를 받을 이메일을 먼저 입력해 주세요.");
+    setBusy(true);
+    try {
+      await sendPasswordResetEmail(auth, email);
+      setNotice("비밀번호 재설정 이메일을 보냈습니다. 받은편지함과 스팸함을 확인해 주세요.");
+    } catch (error) {
+      const code = (error as { code?: string }).code ?? "";
+      setNotice(code === "auth/invalid-email" ? "이메일 주소 형식을 확인해 주세요."
+        : code === "auth/user-not-found" ? "해당 이메일로 가입된 계정을 찾을 수 없습니다."
+        : code === "auth/unauthorized-domain" ? "Firebase Authentication의 승인된 도메인에 현재 사이트를 추가해 주세요."
+        : "재설정 이메일을 보내지 못했습니다. 잠시 후 다시 시도해 주세요.");
     } finally { setBusy(false); }
   }
 
@@ -202,15 +224,30 @@ export function HoonverseApp() {
     if (!cleanName) return setNotice("닉네임을 입력해 주세요.");
     setBusy(true);
     try {
-      await updateProfile(user, { displayName: cleanName });
+      let photoURL = user.photoURL ?? "";
+      if (profilePhotoFile) {
+        if (!storage) throw new Error("storage-unavailable");
+        if (!profilePhotoFile.type.startsWith("image/") || profilePhotoFile.size > 5 * 1024 * 1024) {
+          throw new Error("invalid-profile-image");
+        }
+        const photoRef = ref(storage, `users/${user.uid}/profile/avatar`);
+        await uploadBytesResumable(photoRef, profilePhotoFile, { contentType: profilePhotoFile.type });
+        photoURL = await getDownloadURL(photoRef);
+      }
+      await updateProfile(user, { displayName: cleanName, photoURL });
       await setDoc(doc(db, "users", user.uid), {
         displayName: cleanName, bio: cleanBio, email: user.email ?? "",
-        updatedAt: serverTimestamp()
+        photoURL, updatedAt: serverTimestamp()
       }, { merge: true });
       setProfileName(cleanName);
+      setProfilePhotoUrl(photoURL);
+      setProfilePhotoFile(null);
       setNotice("프로필이 저장되었습니다.");
-    } catch { setNotice("프로필 저장에 실패했습니다. Firestore 규칙을 확인해 주세요."); }
-    finally { setBusy(false); }
+    } catch (error) {
+      setNotice((error as Error).message === "invalid-profile-image"
+        ? "프로필 사진은 이미지 파일이며 5MB 이하여야 합니다."
+        : "프로필 저장에 실패했습니다. Firebase Storage 규칙과 설정을 확인해 주세요.");
+    } finally { setBusy(false); }
   }
 
   async function toggleFollow(channel: Channel) {
@@ -248,6 +285,7 @@ export function HoonverseApp() {
       await deleteDoc(doc(db, "users", user.uid)).catch(() => undefined);
       const stored = await listAll(ref(storage, "users/" + user.uid + "/works")).catch(() => ({ items: [] }));
       await Promise.all(stored.items.map((item) => deleteObject(item)));
+      await deleteObject(ref(storage, "users/" + user.uid + "/profile/avatar")).catch(() => undefined);
       await deleteUser(user);
       setUser(null); setFollowingIds([]); setDeletePassword("");
       setNotice("계정 탈퇴가 완료되었습니다.");
@@ -267,7 +305,7 @@ export function HoonverseApp() {
       <header className="hv-header">
         <button className="hv-brand" onClick={() => { setTab("home"); setSelected(null); }}><span className="hv-mark">▶</span><span>훈버스 <b>HOONVERSE</b></span></button>
         <nav className="hv-desktop-nav"><button onClick={() => setTab("home")}>홈</button><button onClick={() => setTab("channels")}>채널</button><button onClick={() => setTab("music")}>MUSIC ON</button><button onClick={() => setTab("upload")}>작품 업로드</button></nav>
-        <div className="hv-account">{user ? <><span>{user.displayName || user.email}</span><button className="hv-button" onClick={() => auth && signOut(auth)}>로그아웃</button></> : <button className="hv-button hv-primary" onClick={() => { setMode("login"); setShowAuth(true); }}>로그인 / 가입</button>}</div>
+        <div className="hv-account">{user ? <><span className="hv-account-identity">{user.photoURL ? <img className="hv-avatar hv-avatar-small" src={user.photoURL} alt="" /> : <span className="hv-avatar hv-avatar-small hv-avatar-fallback">{(user.displayName || user.email || "H").slice(0,1).toUpperCase()}</span>}{user.displayName || user.email}</span><button className="hv-button" onClick={() => auth && signOut(auth)}>로그아웃</button></> : <button className="hv-button hv-primary" onClick={() => { setMode("login"); setShowAuth(true); }}>로그인 / 가입</button>}</div>
       </header>
 
       {notice && <button className="hv-notice" onClick={() => setNotice("")}>{notice}　×</button>}
@@ -302,7 +340,7 @@ export function HoonverseApp() {
             <button className="hv-button hv-primary" disabled={busy}>{busy ? "처리 중..." : "작품 게시하기"}</button>
           </form>}
         </section>}
-        {tab === "my" && <section className="hv-section"><span className="hv-eyebrow">MY HOONVERSE</span><h1>MY</h1>{user ? <><div className="hv-form"><h2>{user.displayName || "훈버스 크리에이터"}</h2><p>{user.email}</p><p>내 채널 {ownChannels.length}개 · 공개 작품 {works.filter((work) => work.ownerUid === user.uid).length}개 · 팔로잉 {followingIds.length}명</p></div><form className="hv-form" onSubmit={saveProfile}><h2>프로필 편집</h2><label>닉네임<input value={profileName} onChange={(e) => setProfileName(e.target.value)} required maxLength={30}/></label><label>자기소개<textarea value={profileBio} onChange={(e) => setProfileBio(e.target.value)} maxLength={300} placeholder="나와 내 창작 활동을 소개해 보세요."/></label><button className="hv-button hv-primary" disabled={busy}>프로필 저장</button></form><div className="hv-form"><h2>계정 관리</h2><button className="hv-button" type="button" onClick={() => auth && signOut(auth)}>로그아웃</button><label>회원 탈퇴 전 본인 확인<input type="password" value={deletePassword} onChange={(e) => setDeletePassword(e.target.value)} placeholder="현재 비밀번호"/></label><button className="hv-button hv-danger" type="button" disabled={busy} onClick={withdrawAccount}>회원 탈퇴</button><small>탈퇴하면 내 프로필, 채널, 작품 파일 및 팔로우 관계가 삭제됩니다. 복구할 수 없습니다.</small></div></> : <button className="hv-button hv-primary" onClick={() => { setMode("login"); setShowAuth(true); }}>로그인 / 회원가입</button>}</section>}
+        {tab === "my" && <section className="hv-section"><span className="hv-eyebrow">MY HOONVERSE</span><h1>MY</h1>{user ? <><div className="hv-form hv-profile-summary"><div className="hv-profile-heading">{profilePhotoUrl ? <img className="hv-avatar hv-avatar-large" src={profilePhotoUrl} alt="프로필 사진"/> : <span className="hv-avatar hv-avatar-large hv-avatar-fallback">{(user.displayName || user.email || "H").slice(0,1).toUpperCase()}</span>}<div><h2>{user.displayName || "훈버스 크리에이터"}</h2><p>{user.email}</p></div></div><p>내 채널 {ownChannels.length}개 · 공개 작품 {works.filter((work) => work.ownerUid === user.uid).length}개 · 팔로잉 {followingIds.length}명</p><button className="hv-button" type="button" onClick={() => setTab("channels")}>내 채널 관리 / 채널 개설</button></div><form className="hv-form" onSubmit={saveProfile}><h2>프로필 편집</h2><div className="hv-profile-heading">{profilePhotoUrl && !profilePhotoFile ? <img className="hv-avatar hv-avatar-large" src={profilePhotoUrl} alt="프로필 사진 미리보기"/> : <span className="hv-avatar hv-avatar-large hv-avatar-fallback">{(profileName || "H").slice(0,1).toUpperCase()}</span>}<div><label>프로필 사진<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={(e) => setProfilePhotoFile(e.target.files?.[0] ?? null)}/></label><small>PNG, JPG, WebP 또는 GIF · 최대 5MB</small></div></div><label>닉네임<input value={profileName} onChange={(e) => setProfileName(e.target.value)} required maxLength={30}/></label><label>자기소개<textarea value={profileBio} onChange={(e) => setProfileBio(e.target.value)} maxLength={300} placeholder="나와 내 창작 활동을 소개해 보세요."/></label><button className="hv-button hv-primary" disabled={busy}>프로필 저장</button></form><div className="hv-form"><h2>계정 관리</h2><button className="hv-button" type="button" onClick={() => auth && signOut(auth)}>로그아웃</button><label>회원 탈퇴 전 본인 확인<input type="password" value={deletePassword} onChange={(e) => setDeletePassword(e.target.value)} placeholder="현재 비밀번호"/></label><button className="hv-button hv-danger" type="button" disabled={busy} onClick={withdrawAccount}>회원 탈퇴</button><small>탈퇴하면 내 프로필, 채널, 작품 파일 및 팔로우 관계가 삭제됩니다. 복구할 수 없습니다.</small></div></> : <button className="hv-button hv-primary" onClick={() => { setMode("login"); setShowAuth(true); }}>로그인 / 회원가입</button>}</section>}
         {(tab === "home" || tab === "music") && <section className="hv-section" id="hv-library"><div className="hv-heading"><span className="hv-eyebrow">{tab === "music" ? "MUSIC ON" : "DISCOVER"}</span><h2>{tab === "music" ? "창작 음악 라이브러리" : "창작 라이브러리"}</h2><p>{tab === "music" ? "크리에이터의 오리지널 사운드를 만나보세요." : "새로운 작품과 크리에이터를 발견하세요."}</p></div>
           <div className="hv-filters">{(tab === "music" ? [categories[4]] : categories).map((item) => <button key={item.id} className={category === item.id ? "active" : ""} onClick={() => setCategory(item.id)}>{item.label}</button>)}<input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="작품명, 크리에이터 검색"/></div>
           <div className="hv-work-grid">{filteredWorks.map((work) => <button className="hv-work-card" key={work.id} onClick={() => setSelected(work)}><span className={`hv-art ${work.category}`}>{work.category === "music" ? "♫" : work.category === "book" ? "▤" : "▶"}</span><span className="hv-work-type">{categoryName[work.category]}</span><b>{work.title}</b><small>{work.channelName} · {work.ownerName}</small><p>{work.description}</p></button>)}</div>
@@ -313,8 +351,8 @@ export function HoonverseApp() {
 
       <nav className="hv-bottom-nav"><button className={tab === "home" ? "active" : ""} onClick={() => { setTab("home"); setSelected(null); }}>🏠<small>홈</small></button><button className={tab === "channels" ? "active" : ""} onClick={() => { setTab("channels"); setSelected(null); }}>📺<small>채널</small></button><button className="hv-add" onClick={() => { setTab("upload"); setSelected(null); }}>＋</button><button className={tab === "music" ? "active" : ""} onClick={() => { setTab("music"); setCategory("music"); setSelected(null); }}>🎵<small>뮤직온</small></button><button className={tab === "my" ? "active" : ""} onClick={() => { setTab("my"); setSelected(null); }}>👤<small>MY</small></button></nav>
 
-      {showAuth && <div className="hv-modal-backdrop" onClick={() => setShowAuth(false)}><section className="hv-modal" onClick={(e) => e.stopPropagation()}><button className="hv-close" onClick={() => setShowAuth(false)}>×</button><span className="hv-eyebrow">WELCOME TO HOONVERSE</span><h2>{mode === "signup" ? "회원가입" : "로그인"}</h2><form onSubmit={submitAuth}>{mode === "signup" && <input value={authName} onChange={(e) => setAuthName(e.target.value)} placeholder="닉네임" maxLength={20} required/>}<input type="email" value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} placeholder="이메일" required/><input type="password" value={authPassword} onChange={(e) => setAuthPassword(e.target.value)} placeholder="비밀번호 (6자 이상)" minLength={6} required/><button className="hv-button hv-primary" disabled={busy}>{busy ? "처리 중..." : mode === "signup" ? "가입하기" : "로그인"}</button></form><p>{mode === "signup" ? "이미 계정이 있나요?" : "처음 방문하셨나요?"} <button onClick={() => setMode(mode === "signup" ? "login" : "signup")}>{mode === "signup" ? "로그인" : "회원가입"}</button></p></section></div>}
-      <footer className="hv-footer">훈버스 HOONVERSE · HOON 카툰 스튜디오 × 또리 비디오</footer>
+      {showAuth && <div className="hv-modal-backdrop" onClick={() => setShowAuth(false)}><section className="hv-modal" onClick={(e) => e.stopPropagation()}><button className="hv-close" onClick={() => setShowAuth(false)}>×</button><span className="hv-eyebrow">WELCOME TO HOONVERSE</span><h2>{mode === "signup" ? "회원가입" : "로그인"}</h2><form onSubmit={submitAuth}>{mode === "signup" && <input value={authName} onChange={(e) => setAuthName(e.target.value)} placeholder="닉네임" maxLength={20} required/>}<input type="email" value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} placeholder="이메일" required/><input type="password" value={authPassword} onChange={(e) => setAuthPassword(e.target.value)} placeholder="비밀번호 (6자 이상)" minLength={6} required/><button className="hv-button hv-primary" disabled={busy}>{busy ? "처리 중..." : mode === "signup" ? "가입하기" : "로그인"}</button></form>{mode === "login" && <button className="hv-text-link" type="button" onClick={resetPassword} disabled={busy}>비밀번호를 잊어버렸나요?</button>}<p>{mode === "signup" ? "이미 계정이 있나요?" : "처음 방문하셨나요?"} <button onClick={() => setMode(mode === "signup" ? "login" : "signup")}>{mode === "signup" ? "로그인" : "회원가입"}</button></p></section></div>}
+      <footer className="hv-footer"><span>훈버스 HOONVERSE · HOON 카툰 스튜디오</span><nav className="hv-footer-links"><a href="/terms/">서비스 이용약관</a><a href="/privacy/">개인정보 처리방침</a><a href="mailto:">관리자 문의(연락처 준비 중)</a></nav><small>개인정보 보호책임자: 운영자 지정 및 연락처 등록 예정</small></footer>
     </main>
   );
 }
