@@ -5,6 +5,7 @@ import { getAuth } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
 import { getFunctions } from "firebase/functions";
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "firebase/app-check";
 
 const projectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
 
@@ -33,6 +34,24 @@ export const auth = firebaseApp ? getAuth(firebaseApp) : null;
 export const db = firebaseApp ? getFirestore(firebaseApp) : null;
 export const storage = firebaseApp ? getStorage(firebaseApp) : null;
 export const functions = firebaseApp ? getFunctions(firebaseApp, "asia-northeast3") : null;
+
+// Firebase AI Logic requests require App Check protection in production.
+// Configure NEXT_PUBLIC_RECAPTCHA_ENTERPRISE_SITE_KEY in the hosting build environment.
+if (
+  firebaseApp &&
+  typeof window !== "undefined" &&
+  process.env.NEXT_PUBLIC_RECAPTCHA_ENTERPRISE_SITE_KEY
+) {
+  try {
+    initializeAppCheck(firebaseApp, {
+      provider: new ReCaptchaEnterpriseProvider(process.env.NEXT_PUBLIC_RECAPTCHA_ENTERPRISE_SITE_KEY),
+      isTokenAutoRefreshEnabled: true
+    });
+  } catch (error) {
+    // Avoid breaking the rest of Firebase initialization if App Check was initialized elsewhere.
+    console.warn("Firebase App Check initialization was skipped.", error);
+  }
+}
 
 export const firebaseProjectId = projectId ?? null;
 export const isFirebaseConfigured = hasClientConfig;
