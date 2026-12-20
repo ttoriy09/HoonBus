@@ -71,9 +71,9 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/channels/$(request.resource.data.channelId))
         && get(/databases/$(database)/documents/channels/$(request.resource.data.channelId)).data.ownerUid == request.auth.uid
         && get(/databases/$(database)/documents/channels/$(request.resource.data.channelId)).data.visibility in ['public', 'unlisted'];
-      allow update: if ((signedIn() && resource.data.ownerUid == request.auth.uid) || isModerator())
+      allow update: if ((signedIn() && resource.data.ownerUid == request.auth.uid) || isModerator() || (signedIn() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['viewsCount']) && request.resource.data.viewsCount == resource.data.get('viewsCount', 0) + 1))
         && request.resource.data.ownerUid == resource.data.ownerUid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'updatedAt'])
+        && (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'updatedAt']) || (signedIn() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['viewsCount']) && request.resource.data.viewsCount == resource.data.get('viewsCount', 0) + 1))
         && request.resource.data.text is string
         && request.resource.data.text.size() <= 3000;
       allow delete: if (signedIn() && resource.data.ownerUid == request.auth.uid) || isModerator();
