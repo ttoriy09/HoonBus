@@ -37,7 +37,7 @@ service cloud.firestore {
     }
 
     match /works/{workId} {
-      allow read: if resource.data.visibility in ['public', 'unlisted']
+      allow read: if (resource.data.visibility in ['public', 'unlisted'] && resource.data.published == true)
         || (signedIn() && resource.data.ownerUid == request.auth.uid)
         || isModerator();
       allow create: if signedIn()
