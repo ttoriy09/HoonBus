@@ -22,7 +22,7 @@ export const changePasswordSecurely = onCall(
       throw new HttpsError("invalid-argument", "새 비밀번호는 12~128자로 설정해 주세요.");
     }
 
-    const day = new Date().toISOString().slice(0, 10);
+    const day = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
     const ref = db.collection("passwordChangeLimits").doc(uid);
     const reservation = await db.runTransaction(async (tx) => {
       const snap = await tx.get(ref);
