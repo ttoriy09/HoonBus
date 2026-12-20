@@ -161,3 +161,5 @@ body:has(.hv-shell.theme-light):before{background:radial-gradient(40% 35% at 18%
 @media(max-width:600px){.hv-shorts-feed{grid-template-columns:minmax(0,1fr)}.hv-short-card{border-radius:18px}.hv-comments form,.hv-short-meta form{flex-direction:column}}
 
 .hv-work-card-image{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:13px;margin-bottom:10px;background:#101827}
+
+.hv-short-audio{display:block;width:100%;height:34px;margin:10px 0}
