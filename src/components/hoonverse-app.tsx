@@ -16,12 +16,12 @@ import {
 import type { User } from "firebase/auth";
 import {
   addDoc, collection, getDocs, limit, orderBy, query, serverTimestamp,
-  where, doc, setDoc, deleteDoc
+  where, doc, setDoc, deleteDoc, updateDoc
 } from "firebase/firestore";
 import { getDownloadURL, ref, uploadBytesResumable, listAll, deleteObject } from "firebase/storage";
 import { auth, db, storage } from "@/lib/firebase";
 
-type Channel = { id: string; name: string; description: string; ownerUid: string; ownerName: string; ownerPhotoURL?: string; createdAt?: { seconds: number } };
+type Channel = { id: string; name: string; description: string; ownerUid: string; ownerName: string; ownerPhotoURL?: string; avatarURL?: string; bannerURL?: string; createdAt?: { seconds: number } };
 type Work = { id: string; title: string; description: string; category: "anime" | "movie" | "book" | "music"; channelId: string; channelName: string; ownerUid: string; ownerName: string; fileUrl?: string; fileType?: string; youtubeId?: string; createdAt?: { seconds: number } };
 
 const categories = [{ id: "all", label: "전체" }, { id: "anime", label: "✨ 창작 애니" }, { id: "movie", label: "🎬 창작 영화" }, { id: "book", label: "📚 PDF 도서" }, { id: "music", label: "🎵 음악" }];
@@ -41,6 +41,9 @@ export function HoonverseApp() {
   const [selected, setSelected] = useState<Work | null>(null);
   const [channelName, setChannelName] = useState("");
   const [channelDescription, setChannelDescription] = useState("");
+  const [channelAvatarFile, setChannelAvatarFile] = useState<File | null>(null);
+  const [channelBannerFile, setChannelBannerFile] = useState<File | null>(null);
+  const [rightsConfirmed, setRightsConfirmed] = useState(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [uploadCategory, setUploadCategory] = useState<"anime" | "movie" | "book" | "music">("anime");
@@ -156,25 +159,62 @@ export function HoonverseApp() {
   async function createChannel(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!user || !db) return setNotice("채널을 만들려면 먼저 로그인해 주세요.");
+    const cleanName = channelName.trim();
+    const cleanDescription = channelDescription.trim();
+    if (!cleanName || !cleanDescription) return setNotice("채널 이름과 소개를 모두 입력해 주세요.");
+    if (cleanName.length > 40 || cleanDescription.length > 300) return setNotice("채널 이름은 40자, 소개는 300자 이내로 입력해 주세요.");
     setBusy(true);
+    setNotice("채널을 생성하고 있습니다. 잠시만 기다려 주세요.");
     try {
-      await addDoc(collection(db, "channels"), {
-        name: channelName.trim(), description: channelDescription.trim(),
-        ownerUid: user.uid, ownerName: user.displayName || "크리에이터", ownerPhotoURL: user.photoURL || "",
+      const channelRef = doc(collection(db, "channels"));
+      const payload = {
+        name: cleanName, description: cleanDescription,
+        ownerUid: user.uid, ownerName: user.displayName || "크리에이터",
+        ownerPhotoURL: user.photoURL || "", avatarURL: "", bannerURL: "",
         createdAt: serverTimestamp()
-      });
+      };
+      await setDoc(channelRef, payload);
+      setChannels((current) => [{ id: channelRef.id, ...payload }, ...current]);
       setChannelName(""); setChannelDescription("");
-      const snap = await getDocs(query(collection(db, "channels"), orderBy("createdAt", "desc"), limit(60)));
-      setChannels(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Channel));
-      setNotice("크리에이터 채널이 개설되었습니다.");
-    } catch (error) { const code = (error as { code?: string }).code ?? "unknown"; setNotice(`채널 개설에 실패했습니다 (${code}). Firestore 데이터베이스와 보안 규칙 배포 상태를 확인해 주세요.`); }
-    finally { setBusy(false); }
+      setNotice("채널이 정상적으로 개설되었습니다. 프로필과 배경 이미지는 채널 카드에서 추가할 수 있습니다.");
+    } catch (error) {
+      const code = (error as { code?: string }).code ?? "unknown";
+      const message = code === "permission-denied"
+        ? "Firestore 보안 규칙에서 채널 생성이 거부되었습니다. 규칙 배포가 완료된 뒤 다시 시도해 주세요."
+        : code === "unavailable" || code === "deadline-exceeded"
+          ? "Firebase 연결이 지연되고 있습니다. 인터넷 연결을 확인하고 다시 시도해 주세요."
+          : `채널 개설 실패 (${code}). Firebase 프로젝트와 Firestore 설정을 확인해 주세요.`;
+      setNotice(message);
+    } finally { setBusy(false); }
+  }
+
+  async function updateChannelArtwork(channel: Channel, kind: "avatar" | "banner", imageFile: File | null) {
+    if (!user || !db || !storage || channel.ownerUid !== user.uid || !imageFile) return;
+    const maxBytes = kind === "avatar" ? 5 : 8;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(imageFile.type) || imageFile.size > maxBytes * 1024 * 1024) {
+      return setNotice(`채널 ${kind === "avatar" ? "프로필" : "배경"} 사진은 JPG, PNG, WebP 형식이며 ${maxBytes}MB 이하여야 합니다.`);
+    }
+    setBusy(true);
+    setNotice("채널 이미지를 업로드하고 있습니다.");
+    try {
+      const imageRef = ref(storage, `users/${user.uid}/channels/${channel.id}/${kind}`);
+      await uploadBytesResumable(imageRef, imageFile, { contentType: imageFile.type });
+      const imageURL = await getDownloadURL(imageRef);
+      const field = kind === "avatar" ? "avatarURL" : "bannerURL";
+      await updateDoc(doc(db, "channels", channel.id), { [field]: imageURL, updatedAt: serverTimestamp() });
+      setChannels((items) => items.map((item) => item.id === channel.id ? { ...item, [field]: imageURL } : item));
+      setNotice(`채널 ${kind === "avatar" ? "프로필" : "배경"} 사진이 저장되었습니다.`);
+    } catch (error) {
+      const code = (error as { code?: string }).code ?? "unknown";
+      setNotice(`이미지 업로드 실패 (${code}). Storage 활성화 및 보안 규칙 배포를 확인해 주세요.`);
+    } finally { setBusy(false); }
   }
 
   async function publishWork(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!user || !db || !storage) return setNotice("업로드하려면 로그인 및 Firebase 설정이 필요합니다.");
     if (!channelId) return setNotice("작품을 게시할 내 채널을 선택해 주세요.");
+    if (!rightsConfirmed) return setNotice("저작권 및 이용 권한 확인 항목에 동의해 주세요.");
     const ownChannel = channels.find((channel) => channel.id === channelId && channel.ownerUid === user.uid);
     if (!ownChannel) return setNotice("본인이 소유한 채널만 선택할 수 있습니다.");
     const yt = sourceType === "youtube" ? youtubeId(youtube.trim()) : "";
@@ -203,11 +243,13 @@ export function HoonverseApp() {
         channelId, channelName: ownChannel.name, ownerUid: user.uid,
         ownerName: user.displayName || "크리에이터", fileUrl,
         fileType: file?.type ?? "", youtubeId: yt, published: true,
+        copyrightDeclaration: "creator-confirmed", copyrightReviewStatus: "precheck-pending",
+        copyrightReviewNote: "창작자 권리 확인 완료. AI 기반 자동 판정은 별도 심사 엔진 연결 후 제공됩니다.",
         createdAt: serverTimestamp()
       });
       const snap = await getDocs(query(collection(db, "works"), where("published", "==", true), limit(100)));
       setWorks(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Work));
-      setTitle(""); setDescription(""); setFile(null); setYoutube("");
+      setTitle(""); setDescription(""); setFile(null); setYoutube(""); setRightsConfirmed(false);
       setNotice("작품이 훈버스에 게시되었습니다."); setTab("home");
     } catch { setNotice("업로드 또는 저장에 실패했습니다. Storage 권한과 Firebase 설정을 확인해 주세요."); }
     finally { setBusy(false); }
@@ -285,6 +327,8 @@ export function HoonverseApp() {
       await deleteDoc(doc(db, "users", user.uid)).catch(() => undefined);
       const stored = await listAll(ref(storage, "users/" + user.uid + "/works")).catch(() => ({ items: [] }));
       await Promise.all(stored.items.map((item) => deleteObject(item)));
+      const channelFiles = await listAll(ref(storage, "users/" + user.uid + "/channels")).catch(() => ({ items: [], prefixes: [] }));
+      await Promise.all(channelFiles.prefixes.map(async (folder) => { const files = await listAll(folder); await Promise.all(files.items.map((item) => deleteObject(item))); }));
       await deleteObject(ref(storage, "users/" + user.uid + "/profile/avatar")).catch(() => undefined);
       await deleteUser(user);
       setUser(null); setFollowingIds([]); setDeletePassword("");
@@ -337,7 +381,7 @@ export function HoonverseApp() {
             <label>작품 소개<textarea value={description} onChange={(e) => setDescription(e.target.value)} required maxLength={500}/></label>
             <label>등록 방식<select value={sourceType} onChange={(e) => setSourceType(e.target.value as typeof sourceType)}><option value="file">파일 업로드</option><option value="youtube">YouTube 링크</option></select></label>
             {sourceType === "file" ? <label>파일 선택<input type="file" accept={uploadCategory === "book" ? "application/pdf" : uploadCategory === "music" ? "audio/*" : "video/mp4,video/webm"} onChange={(e) => setFile(e.target.files?.[0] ?? null)} required/><small>최대 55MB · 영상 MP4/WebM · 도서 PDF · 음악 오디오</small></label> : <label>YouTube 주소<input value={youtube} onChange={(e) => setYoutube(e.target.value)} placeholder="https://www.youtube.com/watch?v=..." required/></label>}
-            <button className="hv-button hv-primary" disabled={busy}>{busy ? "처리 중..." : "작품 게시하기"}</button>
+            <label className="hv-rights-check"><input type="checkbox" checked={rightsConfirmed} onChange={(e) => setRightsConfirmed(e.target.checked)}/> 내가 직접 제작했거나 사용 허락·라이선스를 확보한 콘텐츠이며, 타인의 저작권·초상권·상표권을 침해하지 않음을 확인합니다.</label><div className="hv-copyright-notice"><b>🛡️ 저작권 사전 점검</b><p>현재는 창작자 권리 확인과 메타데이터 기반 사전 점검 단계입니다. AI가 저작권 침해 여부를 확정 판정하는 기능은 심사 모델과 서버 검증을 연결한 뒤 제공됩니다. 의심 콘텐츠는 게시 전 추가 확인이 필요합니다.</p></div><button className="hv-button hv-primary" disabled={busy || !rightsConfirmed}>{busy ? "처리 중..." : "권리 확인 후 게시하기"}</button>
           </form>}
         </section>}
         {tab === "my" && <section className="hv-section"><span className="hv-eyebrow">MY HOONVERSE</span><h1>MY</h1>{user ? <><div className="hv-form hv-profile-summary"><div className="hv-profile-heading">{profilePhotoUrl ? <img className="hv-avatar hv-avatar-large" src={profilePhotoUrl} alt="프로필 사진"/> : <span className="hv-avatar hv-avatar-large hv-avatar-fallback">{(user.displayName || user.email || "H").slice(0,1).toUpperCase()}</span>}<div><h2>{user.displayName || "훈버스 크리에이터"}</h2><p>{user.email}</p></div></div><p>내 채널 {ownChannels.length}개 · 공개 작품 {works.filter((work) => work.ownerUid === user.uid).length}개 · 팔로잉 {followingIds.length}명</p><button className="hv-button" type="button" onClick={() => setTab("channels")}>내 채널 관리 / 채널 개설</button></div><form className="hv-form" onSubmit={saveProfile}><h2>프로필 편집</h2><div className="hv-profile-heading">{profilePhotoUrl && !profilePhotoFile ? <img className="hv-avatar hv-avatar-large" src={profilePhotoUrl} alt="프로필 사진 미리보기"/> : <span className="hv-avatar hv-avatar-large hv-avatar-fallback">{(profileName || "H").slice(0,1).toUpperCase()}</span>}<div><label>프로필 사진<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={(e) => setProfilePhotoFile(e.target.files?.[0] ?? null)}/></label><small>PNG, JPG, WebP 또는 GIF · 최대 5MB</small></div></div><label>닉네임<input value={profileName} onChange={(e) => setProfileName(e.target.value)} required maxLength={30}/></label><label>자기소개<textarea value={profileBio} onChange={(e) => setProfileBio(e.target.value)} maxLength={300} placeholder="나와 내 창작 활동을 소개해 보세요."/></label><button className="hv-button hv-primary" disabled={busy}>프로필 저장</button></form><div className="hv-form"><h2>계정 관리</h2><button className="hv-button" type="button" onClick={() => auth && signOut(auth)}>로그아웃</button><label>회원 탈퇴 전 본인 확인<input type="password" value={deletePassword} onChange={(e) => setDeletePassword(e.target.value)} placeholder="현재 비밀번호"/></label><button className="hv-button hv-danger" type="button" disabled={busy} onClick={withdrawAccount}>회원 탈퇴</button><small>탈퇴하면 내 프로필, 채널, 작품 파일 및 팔로우 관계가 삭제됩니다. 복구할 수 없습니다.</small></div></> : <button className="hv-button hv-primary" onClick={() => { setMode("login"); setShowAuth(true); }}>로그인 / 회원가입</button>}</section>}
