@@ -80,6 +80,64 @@ service cloud.firestore {
       allow update: if false;
     }
 
+    match /shorts/{shortId} {
+      allow read: if true;
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 80
+        && request.resource.data.caption is string
+        && request.resource.data.caption.size() <= 500
+        && request.resource.data.channelId is string
+        && ownsChannel(request.resource.data.channelId);
+      allow update, delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
+    }
+
+    match /workReactions/{reactionId} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.userUid == request.auth.uid
+        && request.resource.data.workId is string
+        && request.resource.data.kind in ['like','dislike'];
+      allow delete: if signedIn() && resource.data.userUid == request.auth.uid;
+      allow update: if false;
+    }
+
+    match /shortReactions/{reactionId} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.userUid == request.auth.uid
+        && request.resource.data.shortId is string
+        && request.resource.data.kind in ['like','dislike'];
+      allow delete: if signedIn() && resource.data.userUid == request.auth.uid;
+      allow update: if false;
+    }
+
+    match /contentComments/{commentId} {
+      allow read: if true;
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.contentType in ['work','short','community']
+        && request.resource.data.contentId is string
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 1000;
+      allow update, delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
+    }
+
+    match /contentReports/{reportId} {
+      allow create: if signedIn()
+        && request.resource.data.reporterUid == request.auth.uid
+        && request.resource.data.contentType in ['work','comment','community','short']
+        && request.resource.data.contentId is string
+        && request.resource.data.reason is string
+        && request.resource.data.reason.size() > 0
+        && request.resource.data.reason.size() <= 500
+        && request.resource.data.status == 'pending';
+      allow read, update, delete: if false;
+    }
+
     match /users/{userId} {
       allow read, create, update, delete: if signedIn() && request.auth.uid == userId;
     }
