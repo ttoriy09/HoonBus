@@ -1,0 +1,87 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { confirmPasswordReset, sendPasswordResetEmail, verifyPasswordResetCode } from "firebase/auth";
+import { auth } from "@/lib/firebase";
+
+export default function ResetPasswordPage() {
+  const [email, setEmail] = useState("");
+  const [code, setCode] = useState("");
+  const [verifiedEmail, setVerifiedEmail] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [hasActionCode, setHasActionCode] = useState(false);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const actionCode = params.get("oobCode");
+    if (params.get("mode") === "resetPassword" && actionCode) {
+      setCode(actionCode);
+      setHasActionCode(true);
+      if (!auth) { setNotice("Firebase Authentication 설정을 확인해 주세요."); return; }
+      verifyPasswordResetCode(auth, actionCode)
+        .then((accountEmail) => { setVerifiedEmail(accountEmail); setEmail(accountEmail); })
+        .catch(() => setNotice("재설정 링크가 만료되었거나 이미 사용되었습니다. 새 링크를 요청해 주세요."));
+    }
+  }, []);
+
+  async function requestReset(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!auth) return setNotice("Firebase Authentication 설정이 필요합니다.");
+    const cleanEmail = email.trim();
+    if (!cleanEmail) return setNotice("가입한 이메일 주소를 입력해 주세요.");
+    setBusy(true); setNotice("");
+    try {
+      await sendPasswordResetEmail(auth, cleanEmail, {
+        url: `${window.location.origin}/reset-password`,
+        handleCodeInApp: false
+      });
+      setNotice("요청을 접수했습니다. 입력한 이메일의 받은편지함과 스팸함을 확인해 주세요. 계정 존재 여부는 보안상 별도로 안내하지 않습니다.");
+    } catch (error) {
+      const code = (error as { code?: string }).code ?? "";
+      setNotice(code === "auth/invalid-email" ? "이메일 주소 형식을 확인해 주세요."
+        : code === "auth/too-many-requests" ? "요청이 많습니다. 잠시 후 다시 시도해 주세요."
+        : code === "auth/unauthorized-domain" ? "Firebase Authentication의 승인된 도메인에 현재 사이트를 추가해 주세요."
+        : "메일 요청을 처리하지 못했습니다. 이메일 주소와 Firebase 설정을 확인한 뒤 다시 시도해 주세요.");
+    } finally { setBusy(false); }
+  }
+
+  async function completeReset(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!auth || !code) return setNotice("재설정 링크를 다시 요청해 주세요.");
+    if (newPassword.length < 12) return setNotice("새 비밀번호는 12자 이상으로 설정해 주세요.");
+    if (newPassword !== confirmPassword) return setNotice("새 비밀번호가 서로 일치하지 않습니다.");
+    setBusy(true); setNotice("");
+    try {
+      await confirmPasswordReset(auth, code, newPassword);
+      setNotice("비밀번호가 변경되었습니다. 새 비밀번호로 다시 로그인해 주세요.");
+      setCode(""); setHasActionCode(false); setNewPassword(""); setConfirmPassword("");
+      window.history.replaceState({}, "", "/reset-password");
+    } catch (error) {
+      const errorCode = (error as { code?: string }).code ?? "";
+      setNotice(errorCode === "auth/expired-action-code" || errorCode === "auth/invalid-action-code"
+        ? "재설정 링크가 만료되었거나 이미 사용되었습니다. 새 링크를 요청해 주세요."
+        : "비밀번호를 변경하지 못했습니다. 새 재설정 링크를 요청해 주세요.");
+    } finally { setBusy(false); }
+  }
+
+  return <main className="hv-document-shell"><a className="hv-document-back" href="/">← 훈버스로 돌아가기</a>
+    <section className="hv-document" style={{ maxWidth: 560, margin: "55px auto" }}>
+      <span className="hv-eyebrow">HOONVERSE ACCOUNT SECURITY</span>
+      <h1>비밀번호 재설정</h1>
+      {hasActionCode && verifiedEmail ? <form className="hv-form" onSubmit={completeReset}>
+        <p>계정 이메일: {verifiedEmail}</p>
+        <label>새 비밀번호<input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required placeholder="12자 이상"/></label>
+        <label>새 비밀번호 확인<input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required placeholder="새 비밀번호 다시 입력"/></label>
+        <button className="hv-button hv-primary" disabled={busy}>{busy ? "변경 중..." : "비밀번호 변경"}</button>
+      </form> : <form className="hv-form" onSubmit={requestReset}>
+        <p>훈버스 계정에 등록한 이메일 주소를 입력하면 비밀번호 재설정 링크를 보내드립니다.</p>
+        <label>가입 이메일<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required placeholder="이메일 주소"/></label>
+        <button className="hv-button hv-primary" disabled={busy}>{busy ? "메일 요청 중..." : "재설정 이메일 보내기"}</button>
+      </form>}
+      {notice && <p role="status" aria-live="polite">{notice}</p>}
+      <p className="hv-document-footnote">보안을 위해 이메일 계정의 존재 여부를 화면에서 구분해 알려주지 않습니다. 메일이 도착하지 않으면 스팸함도 확인해 주세요.</p>
+    </section></main>;
+}
