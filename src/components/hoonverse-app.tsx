@@ -19,6 +19,7 @@ import {
 } from "firebase/firestore";
 import { getDownloadURL, ref, uploadBytesResumable, listAll, deleteObject } from "firebase/storage";
 import { auth, db, storage, functions } from "@/lib/firebase";
+import { chooseThumbnailWithAI, reviewUploadWithAI } from "@/lib/firebase-ai";
 import { httpsCallable } from "firebase/functions";
 
 type MembershipTier = { id: string; name: string; price: number; description: string };
@@ -405,23 +406,20 @@ export function HoonverseApp() {
   }
 
   async function chooseAiThumbnail() {
-    if (!functions) return setNotice("Firebase Functions 설정을 확인해 주세요.");
     if (thumbnailCandidates.length < 2) return setNotice("먼저 영상 파일을 선택해 주세요. 대표 장면 후보를 추출합니다.");
     setBusy(true);
     try {
-      const choose = httpsCallable(functions, "chooseThumbnailFrame");
-      const response = await choose({ title, frames: thumbnailCandidates });
-      const result = response.data as { index: number; reason?: string };
+      const result = await chooseThumbnailWithAI(title, thumbnailCandidates);
       const selectedFrame = thumbnailCandidates[result.index];
       if (!selectedFrame) throw new Error("invalid-frame-index");
       const dataUrl = "data:image/jpeg;base64," + selectedFrame;
       const blob = await (await fetch(dataUrl)).blob();
       setThumbnailFile(new File([blob], "hoonverse-ai-thumbnail.jpg", { type: "image/jpeg" }));
       setThumbnailPreview(dataUrl);
-      setNotice("AI가 대표 장면을 선택했습니다. " + (result.reason ?? ""));
+      setNotice("Firebase AI Logic이 대표 장면을 선택했습니다. " + result.reason);
     } catch (error) {
-      const code = (error as { code?: string }).code ?? "unknown";
-      setNotice(code.includes("failed-precondition") ? "AI 대표 장면 기능은 AI API Secret 설정이 필요합니다." : "AI 대표 장면 선택에 실패했습니다. AI 함수 배포와 API 설정을 확인해 주세요.");
+      const code = (error as { code?: string }).code ?? "";
+      setNotice(code.includes("app-check") ? "Firebase AI Logic App Check 설정을 확인해 주세요." : "AI 대표 장면 선택에 실패했습니다. Firebase AI Logic 설정과 모델 사용 가능 여부를 확인해 주세요.");
     } finally { setBusy(false); }
   }
 
@@ -443,21 +441,31 @@ export function HoonverseApp() {
     setBusy(true); setNotice("작품 정보를 저장하고 있습니다.");
     try {
       let aiModerationStatus = "manual_review";
-      let aiModerationNote = "AI 심사 연결이 확인되지 않아 운영자 확인이 필요합니다.";
+      let aiModerationNote = "AI 심사 결과를 확인할 수 없어 운영자 확인이 필요합니다.";
+      try {
+        const clientReview = await reviewUploadWithAI({ title, description, category: uploadCategory, frames: thumbnailCandidates.slice(0, 5) });
+        aiModerationStatus = clientReview.decision === "approve" ? "approved" : clientReview.decision === "reject" ? "rejected" : "manual_review";
+        aiModerationNote = clientReview.reason;
+        if (aiModerationStatus === "rejected") { setAiReviewResult(aiModerationStatus); setNotice("Firebase AI Logic 사전 심사에서 게시 보류 판정이 나왔습니다: " + aiModerationNote); return; }
+      } catch {
+        aiModerationStatus = "manual_review";
+        aiModerationNote = "Firebase AI Logic 응답을 받지 못해 서버 심사 및 운영자 확인이 필요합니다.";
+      }
+      // 서버 측 재검토를 유지해 브라우저에서 바꿀 수 있는 AI 판정만으로 게시 승인하지 않습니다.
       try {
         if (!functions) throw new Error("functions-unavailable");
         const review = httpsCallable(functions, "reviewCreatorUpload");
         const response = await review({ title, description, category: uploadCategory, frames: thumbnailCandidates.slice(0, 5) });
         const result = response.data as { decision: string; reason?: string };
-        aiModerationStatus = result.decision === "approve" ? "approved" : result.decision === "reject" ? "rejected" : "manual_review";
-        aiModerationNote = result.reason ?? "AI 사전 점검 결과";
-        setAiReviewResult(aiModerationStatus);
-        if (aiModerationStatus === "rejected") { setNotice("AI 사전 심사에서 게시 보류 판정이 나왔습니다: " + aiModerationNote); return; }
+        const serverStatus = result.decision === "approve" ? "approved" : result.decision === "reject" ? "rejected" : "manual_review";
+        aiModerationStatus = serverStatus;
+        aiModerationNote = result.reason ?? aiModerationNote;
+        if (serverStatus === "rejected") { setAiReviewResult(serverStatus); setNotice("서버 AI 심사에서 게시 보류 판정이 나왔습니다: " + aiModerationNote); return; }
       } catch {
         aiModerationStatus = "manual_review";
-        aiModerationNote = "AI 심사 서버 또는 API 키가 연결되지 않아 운영자 확인 대기 상태로 등록됩니다.";
-        setAiReviewResult(aiModerationStatus);
+        aiModerationNote += " 서버 심사 연결이 확인되지 않아 운영자 확인 대기 상태입니다.";
       }
+      setAiReviewResult(aiModerationStatus);
       let fileUrl = "";
       let storagePath = "";
       let thumbnailURL = "";
@@ -653,19 +661,29 @@ export function HoonverseApp() {
     setBusy(true);
     try {
       let aiModerationStatus = "manual_review";
-      let aiModerationNote = "AI 심사 연결이 확인되지 않아 운영자 확인이 필요합니다.";
+      let aiModerationNote = "AI 심사 결과를 확인할 수 없어 운영자 확인이 필요합니다.";
+      const frames = await extractVideoFrames(shortFile);
+      try {
+        const clientReview = await reviewUploadWithAI({ title: shortTitle, description: shortCaption, category: "short video", frames: frames.slice(0, 5) });
+        aiModerationStatus = clientReview.decision === "approve" ? "approved" : clientReview.decision === "reject" ? "rejected" : "manual_review";
+        aiModerationNote = clientReview.reason;
+        if (aiModerationStatus === "rejected") { setNotice("Firebase AI Logic 사전 심사에서 숏카 게시 보류 판정이 나왔습니다: " + aiModerationNote); return; }
+      } catch {
+        aiModerationStatus = "manual_review";
+        aiModerationNote = "Firebase AI Logic 응답을 받지 못해 서버 심사 및 운영자 확인이 필요합니다.";
+      }
+      // 서버 측 재검토 결과를 최종 판정으로 사용합니다.
       try {
         if (!functions) throw new Error("functions-unavailable");
-        const frames = await extractVideoFrames(shortFile);
         const review = httpsCallable(functions, "reviewCreatorUpload");
         const response = await review({ title: shortTitle, description: shortCaption, category: "short video", frames: frames.slice(0, 5) });
         const result = response.data as { decision: string; reason?: string };
         aiModerationStatus = result.decision === "approve" ? "approved" : result.decision === "reject" ? "rejected" : "manual_review";
-        aiModerationNote = result.reason ?? "AI 사전 점검 결과";
-        if (aiModerationStatus === "rejected") { setNotice("AI 사전 심사에서 숏카 게시 보류 판정이 나왔습니다: " + aiModerationNote); return; }
+        aiModerationNote = result.reason ?? aiModerationNote;
+        if (aiModerationStatus === "rejected") { setNotice("서버 AI 심사에서 숏카 게시 보류 판정이 나왔습니다: " + aiModerationNote); return; }
       } catch {
         aiModerationStatus = "manual_review";
-        aiModerationNote = "AI 심사 서버 또는 API 키가 연결되지 않아 운영자 확인 대기 상태로 등록됩니다.";
+        aiModerationNote += " 서버 심사 연결이 확인되지 않아 운영자 확인 대기 상태입니다.";
       }
       const shortRef = doc(collection(db,"shorts"));
       const safeName = shortFile.name.replace(/[^a-zA-Z0-9._-]/g,"_").slice(-80);
