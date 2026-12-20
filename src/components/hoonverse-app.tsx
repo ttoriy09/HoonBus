@@ -113,10 +113,21 @@ export function HoonverseApp() {
       }
       setShowAuth(false); setAuthPassword("");
     } catch (error) {
-      const code = (error as { code?: string }).code;
-      setNotice(code === "auth/email-already-in-use" ? "이미 사용 중인 이메일입니다." :
-        code === "auth/weak-password" ? "비밀번호는 6자 이상으로 설정해 주세요." :
-        code === "auth/invalid-credential" ? "이메일 또는 비밀번호를 확인해 주세요." : "인증에 실패했습니다. Firebase Authentication 설정을 확인해 주세요.");
+      const code = (error as { code?: string }).code ?? "";
+      const messages: Record<string, string> = {
+        "auth/email-already-in-use": "이미 사용 중인 이메일입니다. 로그인하거나 다른 이메일을 사용해 주세요.",
+        "auth/weak-password": "비밀번호는 6자 이상으로 설정해 주세요.",
+        "auth/invalid-email": "이메일 주소 형식을 확인해 주세요.",
+        "auth/invalid-credential": "이메일 또는 비밀번호가 올바르지 않습니다.",
+        "auth/user-not-found": "등록된 계정이 없습니다. 먼저 회원가입해 주세요.",
+        "auth/wrong-password": "비밀번호가 올바르지 않습니다.",
+        "auth/operation-not-allowed": "Firebase에서 이메일/비밀번호 로그인이 비활성화되어 있습니다. Firebase 콘솔의 Authentication → 로그인 방법에서 사용 설정해 주세요.",
+        "auth/unauthorized-domain": "현재 웹사이트 도메인이 Firebase 인증 허용 목록에 없습니다. Firebase Authentication의 승인된 도메인에 이 사이트를 추가해 주세요.",
+        "auth/network-request-failed": "네트워크 연결을 확인한 뒤 다시 시도해 주세요.",
+        "auth/too-many-requests": "시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.",
+        "auth/api-key-not-valid.-please-pass-a-valid-api-key.": "Firebase 웹 앱 API 키 설정을 확인해야 합니다."
+      };
+      setNotice(messages[code] ?? `인증에 실패했습니다. 오류 코드: ${code || "확인 불가"} — Firebase Authentication 설정을 확인해 주세요.`);
     } finally { setBusy(false); }
   }
 
