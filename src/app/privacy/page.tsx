@@ -44,6 +44,7 @@ export default function PrivacyPage() {
         <p className="hv-document-footnote">이 문서는 구현된 기능을 바탕으로 작성한 초안입니다. 실제 데이터 흐름, Firebase 프로젝트의 데이터 지역, 운영 주체와 연락처를 확인하고 관련 법률 전문가의 검토를 거쳐 확정해야 합니다.</p>
         <Link className="hv-document-back" href="/terms/">서비스 이용약관 보기 →</Link>
       </article>
+      <footer className="hv-footer"><span>훈버스 HOONVERSE · HOON 카툰 스튜디오</span><nav className="hv-footer-links"><Link href="/terms/">📄 서비스 이용약관</Link><Link href="/privacy/">🔐 개인정보 처리방침</Link></nav><div className="hv-footer-contact"><span>👤 담당자 한채호</span><span>✉️ <a href="mailto:hanchaeho0914@naver.com">hanchaeho0914@naver.com</a></span><span>📍 사업장 소재지 서울특별시</span></div><small>© HOONVERSE. All rights reserved.</small></footer>
     </main>
   );
 }
