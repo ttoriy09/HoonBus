@@ -31,3 +31,11 @@ body:before{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none;
 @media(max-width:600px){.hv-footer-contact{flex-direction:column;gap:8px;width:100%;font-size:10px}}
 
 .hv-channel-banner{height:138px;margin:-20px -20px 15px;border-radius:18px 18px 12px 12px;background:linear-gradient(130deg,#38206b,#17445d 55%,#6b347b);background-size:cover;background-position:center;display:flex;align-items:flex-end;padding:12px}.hv-channel-banner .hv-avatar-large{width:68px;height:68px;border:3px solid #100b25;box-shadow:0 8px 25px #0008}.hv-channel-image-tools{display:flex;gap:12px;flex-wrap:wrap;margin-top:14px}.hv-channel-image-tools label{display:flex;flex-direction:column;gap:6px;color:#cfc5e8;font-size:10px}.hv-channel-image-tools input{max-width:145px;font-size:10px;color:var(--mut)}.hv-rights-check{display:flex!important;flex-direction:row!important;align-items:flex-start;gap:10px!important;padding:13px;border:1px solid rgba(56,189,248,.3);border-radius:13px;background:rgba(56,189,248,.06);line-height:1.7}.hv-rights-check input{margin-top:2px;flex:none}.hv-copyright-notice{padding:14px;border:1px solid rgba(167,139,250,.3);border-radius:14px;background:rgba(139,92,246,.08);font-size:11px;line-height:1.7}.hv-copyright-notice b{color:#c4b5fd}.hv-copyright-notice p{margin:7px 0 0;color:#d5cfea}
+
+
+/* Explicit legal consent in the signup form */
+.hv-modal .hv-policy-consent{display:flex;flex-direction:row;align-items:flex-start;gap:10px;padding:13px;border:1px solid rgba(56,189,248,.32);border-radius:13px;background:rgba(56,189,248,.07);font-size:11px;line-height:1.7;color:#e5e0f7}
+.hv-modal .hv-policy-consent input{flex:none;width:16px;height:16px;margin:2px 0 0;accent-color:#8b5cf6}
+.hv-modal .hv-policy-consent span{min-width:0}
+.hv-modal .hv-policy-consent a{color:#8edfff;text-decoration:underline;text-underline-offset:3px}
+.hv-modal .hv-policy-consent a:hover{color:#fff}
