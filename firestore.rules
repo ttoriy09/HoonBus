@@ -31,7 +31,7 @@ service cloud.firestore {
         && request.resource.data.name.size() <= 40
         && request.resource.data.description is string
         && request.resource.data.description.size() <= 300;
-      allow update: if ((signedIn() && resource.data.ownerUid == request.auth.uid) || isOwnerAdmin())
+      allow update: if ((signedIn() && resource.data.ownerUid == request.auth.uid) || isModerator())
         && request.resource.data.ownerUid == resource.data.ownerUid;
       allow delete: if (signedIn() && resource.data.ownerUid == request.auth.uid) || isModerator();
     }
@@ -52,7 +52,7 @@ service cloud.firestore {
         && request.resource.data.description.size() <= 500
         && request.resource.data.category in ['anime', 'movie', 'book', 'music']
         && request.resource.data.aiUsed is bool;
-      allow update: if ((signedIn() && resource.data.ownerUid == request.auth.uid) || isOwnerAdmin())
+      allow update: if ((signedIn() && resource.data.ownerUid == request.auth.uid) || isModerator())
         && request.resource.data.ownerUid == resource.data.ownerUid
         && ((isModerator() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'description', 'updatedAt', 'moderationStatus', 'moderationNote', 'published', 'visibility', 'reviewedAt', 'reviewedBy'])) || (!isModerator() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'description', 'updatedAt'])))
         && request.resource.data.title is string
@@ -71,7 +71,7 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/channels/$(request.resource.data.channelId))
         && get(/databases/$(database)/documents/channels/$(request.resource.data.channelId)).data.ownerUid == request.auth.uid
         && get(/databases/$(database)/documents/channels/$(request.resource.data.channelId)).data.visibility in ['public', 'unlisted'];
-      allow update: if ((signedIn() && resource.data.ownerUid == request.auth.uid) || isOwnerAdmin())
+      allow update: if ((signedIn() && resource.data.ownerUid == request.auth.uid) || isModerator())
         && request.resource.data.ownerUid == resource.data.ownerUid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'updatedAt'])
         && request.resource.data.text is string
@@ -87,7 +87,7 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/channels/$(request.resource.data.channelId))
         && get(/databases/$(database)/documents/channels/$(request.resource.data.channelId)).data.ownerUid == request.auth.uid
         && get(/databases/$(database)/documents/channels/$(request.resource.data.channelId)).data.visibility == 'private';
-      allow update: if ((signedIn() && resource.data.ownerUid == request.auth.uid) || isOwnerAdmin())
+      allow update: if ((signedIn() && resource.data.ownerUid == request.auth.uid) || isModerator())
         && request.resource.data.ownerUid == resource.data.ownerUid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'updatedAt'])
         && request.resource.data.text is string
@@ -171,7 +171,7 @@ service cloud.firestore {
         && request.resource.data.text is string
         && request.resource.data.text.size() > 0
         && request.resource.data.text.size() <= 1000;
-      allow update: if ((signedIn() && resource.data.ownerUid == request.auth.uid) || isOwnerAdmin())
+      allow update: if ((signedIn() && resource.data.ownerUid == request.auth.uid) || isModerator())
         && request.resource.data.ownerUid == resource.data.ownerUid
         && request.resource.data.contentType == resource.data.contentType
         && request.resource.data.contentId == resource.data.contentId
