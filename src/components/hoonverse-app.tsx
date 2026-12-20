@@ -69,6 +69,11 @@ export function HoonverseApp() {
   const [shortTitle, setShortTitle] = useState("");
   const [shortCaption, setShortCaption] = useState("");
   const [shortMusicTitle, setShortMusicTitle] = useState("");
+  const [shortCommentText, setShortCommentText] = useState<Record<string,string>>({});
+  const [shortComments, setShortComments] = useState<Record<string,Array<{id:string;text:string;ownerName:string;ownerUid:string;createdAt?:{seconds:number};parentId?:string}>>>({});
+  const [workComments, setWorkComments] = useState<Array<{id:string;text:string;ownerName:string;ownerUid:string;createdAt?:{seconds:number};parentId?:string}>>([]);
+  const [workCommentText, setWorkCommentText] = useState("");
+  const [workReaction, setWorkReaction] = useState<"like"|"dislike"|null>(null);
   const [youtube, setYoutube] = useState("");
   const [sourceType, setSourceType] = useState<"file" | "youtube">("file");
   const [channelId, setChannelId] = useState("");
@@ -483,6 +488,91 @@ export function HoonverseApp() {
     } finally { setBusy(false); }
   }
 
+  async function reportContent(contentType: "work"|"comment"|"community"|"short", contentId: string) {
+    if (!user || !db) { setShowAuth(true); setMode("login"); return; }
+    const reason = window.prompt("신고 사유를 간단히 입력해 주세요. (예: 저작권 침해, 괴롭힘, 스팸)");
+    if (!reason?.trim()) return;
+    try {
+      await addDoc(collection(db, "contentReports"), { contentType, contentId, reason: reason.trim().slice(0,500), reporterUid: user.uid, status: "pending", createdAt: serverTimestamp() });
+      setNotice("신고가 접수되었습니다. 운영팀 검토 후 필요한 조치를 진행합니다.");
+    } catch { setNotice("신고 접수에 실패했습니다. 로그인 상태와 Firestore 설정을 확인해 주세요."); }
+  }
+
+  async function toggleWorkReaction(kind: "like"|"dislike") {
+    if (!selected || !user || !db) { setShowAuth(true); setMode("login"); return; }
+    const reactionRef = doc(db, "workReactions", selected.id + "_" + user.uid);
+    try {
+      if (workReaction === kind) { await deleteDoc(reactionRef); setWorkReaction(null); }
+      else { await setDoc(reactionRef, { workId: selected.id, userUid: user.uid, kind, updatedAt: serverTimestamp() }); setWorkReaction(kind); }
+    } catch { setNotice("반응을 저장하지 못했습니다."); }
+  }
+
+  async function addWorkComment(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selected || !user || !db || !workCommentText.trim()) { if (!user) { setShowAuth(true); setMode("login"); } return; }
+    try {
+      const refDoc = await addDoc(collection(db, "contentComments"), { contentType: "work", contentId: selected.id, text: workCommentText.trim().slice(0,1000), ownerUid: user.uid, ownerName: user.displayName || "사용자", createdAt: serverTimestamp() });
+      setWorkComments((items) => [{ id: refDoc.id, text: workCommentText.trim(), ownerName: user.displayName || "사용자", ownerUid: user.uid }, ...items]);
+      setWorkCommentText("");
+    } catch { setNotice("댓글 등록에 실패했습니다."); }
+  }
+
+  async function publishShort(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!user || !db || !storage) { setShowAuth(true); setMode("login"); return; }
+    if (!shortFile || !shortTitle.trim()) return setNotice("숏카 영상 파일과 제목을 입력해 주세요.");
+    if (shortFile.size > 310 * 1024 * 1024) return setNotice("숏카 영상은 최대 310MB입니다. 초과하면 YouTube 링크로 연결해 주세요.");
+    if (!["video/mp4","video/webm"].includes(shortFile.type)) return setNotice("숏카는 MP4 또는 WebM 영상만 등록할 수 있습니다.");
+    const ownChannel = ownChannels.find((item) => item.id === channelId) ?? ownChannels[0];
+    if (!ownChannel) return setNotice("숏카를 게시할 내 채널을 먼저 개설해 주세요.");
+    setBusy(true);
+    try {
+      const shortRef = doc(collection(db,"shorts"));
+      const safeName = shortFile.name.replace(/[^a-zA-Z0-9._-]/g,"_").slice(-80);
+      const storagePath = `users/${user.uid}/shorts/${shortRef.id}-${safeName}`;
+      const objectRef = ref(storage,storagePath);
+      await new Promise<void>((resolve,reject) => {
+        const task = uploadBytesResumable(objectRef,shortFile,{contentType:shortFile.type});
+        task.on("state_changed",(snap)=>setNotice(`숏카 업로드 중 · ${Math.round(snap.bytesTransferred/snap.totalBytes*100)}%`),reject,resolve);
+      });
+      const videoURL = await getDownloadURL(objectRef);
+      const payload = { title:shortTitle.trim().slice(0,80), caption:shortCaption.trim().slice(0,500), videoURL, storagePath, ownerUid:user.uid, ownerName:user.displayName || "크리에이터", channelId:ownChannel.id, channelName:ownChannel.name, musicTitle:shortMusicTitle.trim().slice(0,100), createdAt:serverTimestamp() };
+      await setDoc(shortRef,payload);
+      setShorts((items)=>[{id:shortRef.id,...payload,createdAt:undefined},...items]);
+      setShortFile(null);setShortTitle("");setShortCaption("");setShortMusicTitle("");
+      setNotice("숏카 영상이 등록되었습니다.");
+    } catch(error) { const code=(error as {code?:string}).code ?? "unknown"; setNotice(`숏카 업로드 실패 (${code}). Storage 초기화와 보안 규칙을 확인해 주세요.`); }
+    finally { setBusy(false); }
+  }
+
+  async function toggleShortReaction(shortId:string,kind:"like"|"dislike") {
+    if(!user||!db){setShowAuth(true);setMode("login");return;}
+    const reactionRef=doc(db,"shortReactions",shortId+"_"+user.uid);
+    try {
+      const snap=await getDoc(reactionRef);
+      if(snap.exists() && snap.data().kind===kind) await deleteDoc(reactionRef);
+      else await setDoc(reactionRef,{shortId,userUid:user.uid,kind,updatedAt:serverTimestamp()});
+    } catch { setNotice("숏카 반응을 저장하지 못했습니다."); }
+  }
+
+  async function addShortComment(event:FormEvent<HTMLFormElement>,shortId:string) {
+    event.preventDefault();
+    if(!user||!db){setShowAuth(true);setMode("login");return;}
+    const value=(shortCommentText[shortId]||"").trim();
+    if(!value)return;
+    try {
+      const refDoc=await addDoc(collection(db,"contentComments"),{contentType:"short",contentId:shortId,text:value.slice(0,1000),ownerUid:user.uid,ownerName:user.displayName||"사용자",createdAt:serverTimestamp()});
+      setShortComments((items)=>({...items,[shortId]:[{id:refDoc.id,text:value,ownerName:user.displayName||"사용자",ownerUid:user.uid},...(items[shortId]||[])]}));
+      setShortCommentText((items)=>({...items,[shortId]:""}));
+    } catch { setNotice("숏카 댓글을 등록하지 못했습니다."); }
+  }
+
+  async function remixWork(work:Work) {
+    if(!user){setShowAuth(true);setMode("login");return;}
+    setRemixSourceId(work.id);setTitle("리믹스: "+work.title);setDescription("원작: "+work.title+" · 원작자: "+work.ownerName+"\n새로운 해석과 창작 내용을 입력해 주세요.");setUploadCategory(work.category);setSourceType("file");setTab("upload");setSelected(null);
+    setNotice("리믹스 작품은 원작자의 허락 또는 이용 조건을 확인한 뒤 직접 새 파일을 업로드해 주세요. 원작 출처가 표시됩니다.");
+  }
+
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!user || !db) return;
@@ -588,7 +678,7 @@ export function HoonverseApp() {
             selected.category === "music" ? <audio src={selected.fileUrl} controls /> :
             <video src={selected.fileUrl} controls playsInline />}
         </div>
-        <span className="hv-eyebrow">{categoryName[selected.category]}</span><h1>{selected.title}</h1><p>{selected.description}</p><p className="hv-muted">{selected.channelName} · {selected.ownerName}</p>{selected.aiUsed && <span className="hv-ai-badge">AI 활용 작품</span>}
+        <span className="hv-eyebrow">{categoryName[selected.category]}</span><h1>{selected.title}</h1><p>{selected.description}</p><p className="hv-muted">{selected.channelName} · {selected.ownerName}</p>{selected.aiUsed && <span className="hv-ai-badge">AI 활용 작품</span>}{selected.remixOfId && <small className="hv-remix-credit">↗ 원작에서 파생된 리믹스 · 작품 ID {selected.remixOfId}</small>}<div className="hv-social-actions"><button className="hv-button" onClick={()=>toggleWorkReaction("like")}>♥ 좋아요</button><button className="hv-button" onClick={()=>toggleWorkReaction("dislike")}>싫어요</button><button className="hv-button" onClick={()=>navigator.clipboard.writeText(window.location.href).then(()=>setNotice("작품 링크를 복사했습니다."))}>공유</button><button className="hv-button" onClick={()=>remixWork(selected)}>리믹스</button><button className="hv-button hv-danger" onClick={()=>reportContent("work",selected.id)}>신고</button></div><section className="hv-comments"><h2>댓글</h2><form onSubmit={addWorkComment}><textarea value={workCommentText} onChange={(e)=>setWorkCommentText(e.target.value)} maxLength={1000} placeholder="작품에 대한 생각을 남겨보세요."/><button className="hv-button hv-primary" disabled={!workCommentText.trim()}>댓글 등록</button></form>{workComments.map((comment)=><article className="hv-comment" key={comment.id}><b>{comment.ownerName}</b><p>{comment.text}</p><button onClick={()=>reportContent("comment",comment.id)}>신고</button></article>)}</section>
       </section> : selectedChannel ? <section className="hv-channel-page">
         <button className="hv-button" onClick={closeChannel}>← 채널 목록</button>
         <div className="hv-channel-cover" style={selectedChannel.bannerURL ? { backgroundImage: `linear-gradient(90deg,rgba(10,20,40,.72),rgba(10,20,40,.18)),url("${selectedChannel.bannerURL}")` } : undefined}>
@@ -598,7 +688,7 @@ export function HoonverseApp() {
         </div>
         <nav className="hv-channel-tabs"><button className={channelSection === "works" ? "active" : ""} onClick={() => setChannelSection("works")}>작품</button><button className={channelSection === "community" ? "active" : ""} onClick={() => setChannelSection("community")}>커뮤니티</button><button className={channelSection === "membership" ? "active" : ""} onClick={() => setChannelSection("membership")}>멤버십</button>{user?.uid === selectedChannel.ownerUid && <button className={channelSection === "settings" ? "active" : ""} onClick={() => { setMembershipTiers(selectedChannel.membershipTiers?.length ? selectedChannel.membershipTiers : [{ id: "tier-1", name: "서포터", price: 4900, description: "창작 활동을 응원하는 멤버십" }]); setChannelSection("settings"); }}>채널 설정</button>}</nav>
         {channelSection === "works" && <div className="hv-channel-content"><h2>채널 작품</h2><div className="hv-work-grid">{works.filter((work) => work.channelId === selectedChannel.id && (work.visibility === "public" || work.visibility === "unlisted")).map((work) => <button className="hv-work-card" key={work.id} onClick={() => setSelected(work)}><span className={`hv-art ${work.category}`}>{work.category === "music" ? "♫" : work.category === "book" ? "▤" : work.category === "movie" ? "▣" : "✧"}</span><span className="hv-work-type">{categoryName[work.category]}</span>{work.aiUsed && <span className="hv-ai-badge">AI 활용</span>}<b>{work.title}</b>{work.aiUsed && <span className="hv-ai-badge">AI 활용</span>}<p>{work.description}</p></button>)}</div>{works.filter((work) => work.channelId === selectedChannel.id).length === 0 && <p className="hv-muted">아직 등록된 작품이 없습니다.</p>}</div>}
-        {channelSection === "community" && <div className="hv-channel-content"><h2>커뮤니티</h2>{user?.uid === selectedChannel.ownerUid && <form className="hv-form hv-post-form" onSubmit={publishChannelPost}><label>새 게시물<textarea value={channelPostText} onChange={(e) => setChannelPostText(e.target.value)} maxLength={3000} placeholder="구독자와 나눌 소식을 작성해 보세요."/></label><label>파일 첨부<input type="file" onChange={(e) => setChannelPostFile(e.target.files?.[0] ?? null)}/><small>문서·이미지·영상·음악 파일 등 최대 70MB</small></label>{channelPostFile && <small>선택 파일: {channelPostFile.name} · {(channelPostFile.size / 1024 / 1024).toFixed(1)}MB</small>}<button className="hv-button hv-primary" disabled={busy || (!channelPostText.trim() && !channelPostFile)}>게시하기</button></form>}{channelPosts.map((post) => <article className="hv-post-card" key={post.id}><p>{post.text}</p>{post.fileName && (post.fileUrl ? <a href={post.fileUrl} target="_blank" rel="noreferrer">{post.fileName} 열기</a> : <small>비공개 첨부 파일 · 채널 소유자 전용</small>)}<small>{post.createdAt?.seconds ? new Date(post.createdAt.seconds * 1000).toLocaleString("ko-KR") : "방금 게시됨"}</small></article>)}{channelPosts.length === 0 && <p className="hv-muted">아직 커뮤니티 게시물이 없습니다.</p>}</div>}
+        {channelSection === "community" && <div className="hv-channel-content"><h2>커뮤니티</h2>{user?.uid === selectedChannel.ownerUid && <form className="hv-form hv-post-form" onSubmit={publishChannelPost}><label>새 게시물<textarea value={channelPostText} onChange={(e) => setChannelPostText(e.target.value)} maxLength={3000} placeholder="구독자와 나눌 소식을 작성해 보세요."/></label><label>파일 첨부<input type="file" onChange={(e) => setChannelPostFile(e.target.files?.[0] ?? null)}/><small>문서·이미지·영상·음악 파일 등 최대 70MB</small></label>{channelPostFile && <small>선택 파일: {channelPostFile.name} · {(channelPostFile.size / 1024 / 1024).toFixed(1)}MB</small>}<button className="hv-button hv-primary" disabled={busy || (!channelPostText.trim() && !channelPostFile)}>게시하기</button></form>}{channelPosts.map((post) => <article className="hv-post-card" key={post.id}><p>{post.text}</p><div className="hv-social-actions"><button className="hv-button" onClick={()=>navigator.clipboard.writeText(window.location.href+"?channel="+selectedChannel.id).then(()=>setNotice("커뮤니티 링크를 복사했습니다."))}>공유</button><button className="hv-button hv-danger" onClick={()=>reportContent("community",post.id)}>신고</button></div>{post.fileName && (post.fileUrl ? <a href={post.fileUrl} target="_blank" rel="noreferrer">{post.fileName} 열기</a> : <small>비공개 첨부 파일 · 채널 소유자 전용</small>)}<small>{post.createdAt?.seconds ? new Date(post.createdAt.seconds * 1000).toLocaleString("ko-KR") : "방금 게시됨"}</small></article>)}{channelPosts.length === 0 && <p className="hv-muted">아직 커뮤니티 게시물이 없습니다.</p>}</div>}
         {channelSection === "membership" && <div className="hv-channel-content"><h2>채널 멤버십</h2><p className="hv-muted">크리에이터가 구성한 멤버십 안내입니다. 실제 결제 및 가입 기능은 준비 중입니다.</p><div className="hv-membership-grid">{(selectedChannel.membershipTiers ?? []).map((tier) => <article className="hv-membership-card" key={tier.id}><span className="hv-eyebrow">MEMBERSHIP</span><h3>{tier.name}</h3><strong>{tier.price.toLocaleString("ko-KR")}원 <small>/ 월</small></strong><p>{tier.description}</p><button className="hv-button" disabled>가입 기능 준비 중</button></article>)}</div>{!selectedChannel.membershipTiers?.length && <p className="hv-muted">아직 설정된 멤버십이 없습니다.</p>}</div>}
         {channelSection === "settings" && user?.uid === selectedChannel.ownerUid && <div className="hv-channel-content"><h2>채널 설정</h2><div className="hv-form"><label>채널 공개 범위<select value={selectedChannel.visibility} onChange={(e) => updateChannelVisibility(selectedChannel, e.target.value as Channel["visibility"])} disabled={busy}><option value="public">공개 — 검색과 채널 목록에 표시</option><option value="unlisted">일부 공개 — 링크를 통해 접근</option><option value="private">비공개 — 소유자만 접근</option></select></label><small>공개 범위를 변경하면 채널과 커뮤니티의 노출 범위가 바뀝니다.</small></div><form className="hv-form" onSubmit={saveMembershipTiers}><h3>멤버십 구성</h3>{membershipTiers.map((tier,index) => <div className="hv-tier-editor" key={tier.id}><label>멤버십 이름<input value={tier.name} maxLength={30} onChange={(e) => setMembershipTiers((items) => items.map((item,i) => i === index ? { ...item, name: e.target.value } : item))}/></label><label>월 가격 (원)<input type="number" min={0} max={1000000} step={100} value={tier.price} onChange={(e) => setMembershipTiers((items) => items.map((item,i) => i === index ? { ...item, price: Number(e.target.value) } : item))}/></label><label>혜택 소개<textarea value={tier.description} maxLength={300} onChange={(e) => setMembershipTiers((items) => items.map((item,i) => i === index ? { ...item, description: e.target.value } : item))}/></label>{membershipTiers.length > 1 && <button type="button" className="hv-button" onClick={() => setMembershipTiers((items) => items.filter((_,i) => i !== index))}>등급 삭제</button>}</div>)}{membershipTiers.length < 3 && <button type="button" className="hv-button" onClick={() => setMembershipTiers((items) => [...items,{ id: `tier-${Date.now()}`, name: "새 멤버십", price: 9900, description: "멤버십 혜택을 입력해 주세요." }])}>멤버십 등급 추가</button>}<small>가격과 혜택은 안내용 설정입니다. 실제 결제는 아직 연결되지 않았습니다.</small><button className="hv-button hv-primary" disabled={busy}>멤버십 설정 저장</button></form></div>}
       </section> : <>
@@ -630,6 +720,7 @@ export function HoonverseApp() {
           {filteredWorks.length === 0 && <div className="hv-empty">{authReady ? "아직 공개된 작품이 없습니다. 첫 번째 작품을 올려보세요!" : "훈버스를 불러오는 중..."}</div>}
         </section>}
         {tab === "qna" && <section className="hv-section"><div className="hv-heading"><span className="hv-eyebrow">HELP CENTER</span><h1>자주 묻는 질문</h1><p>훈버스 이용에 필요한 기본 안내입니다.</p></div><div className="hv-faq-list"><details><summary>어떤 작품을 업로드할 수 있나요?</summary><p>창작 애니메이션, 영화, PDF 도서, 오리지널 음악을 등록할 수 있습니다. 업로드 권한을 가진 콘텐츠만 게시해 주세요.</p></details><details><summary>작품 파일 용량 제한은 얼마인가요?</summary><p>작품 파일은 최대 310MB입니다. 이를 초과하면 YouTube에 업로드한 뒤 작품 등록 화면에서 YouTube 링크 방식을 선택해 주세요.</p></details><details><summary>썸네일이 없어도 되나요?</summary><p>네. 썸네일은 선택 사항이며 준비하지 못했다면 기본 대표 이미지가 표시됩니다. AI 장면 분석 기능은 별도 연결이 필요합니다.</p></details><details><summary>AI 활용 표시는 무엇인가요?</summary><p>작품 제작 과정에서 생성형 AI를 사용했다면 업로드 시 체크해 주세요. 이 표시는 창작자가 입력한 정보입니다.</p></details><details><summary>숏카는 무엇인가요?</summary><p>숏카는 짧은 세로형 영상을 발견하고 크리에이터와 반응을 주고받는 숏폼 공간입니다.</p></details><details><summary>신고한 콘텐츠는 어떻게 처리되나요?</summary><p>신고 내용은 운영 검토를 위한 자료로 접수됩니다. 신고만으로 자동 삭제되지는 않으며 운영 정책에 따라 확인이 필요합니다.</p></details><details><summary>리믹스는 무엇인가요?</summary><p>원작자의 허락 또는 이용 조건을 확인한 뒤 원작을 출처로 표시해 새로운 창작물을 만드는 기능입니다.</p></details></div></section>}
+        {tab === "shorts" && <section className="hv-section hv-shorts-section"><div className="hv-heading"><span className="hv-eyebrow">SHORT FORM SOCIAL</span><h1>숏카</h1><p>크리에이터의 짧은 영상과 사운드를 세로 피드에서 만나보세요.</p></div>{user && ownChannels.length>0 && <form className="hv-form hv-short-upload" onSubmit={publishShort}><h2>＋ 숏카 업로드</h2><label>영상 제목<input value={shortTitle} onChange={(e)=>setShortTitle(e.target.value)} required maxLength={80}/></label><label>영상 설명<textarea value={shortCaption} onChange={(e)=>setShortCaption(e.target.value)} maxLength={500}/></label><label>음악 / 사운드 제목<input value={shortMusicTitle} onChange={(e)=>setShortMusicTitle(e.target.value)} maxLength={100} placeholder="사용한 음악 또는 사운드 출처"/></label><label>세로형 영상 파일<input type="file" accept="video/mp4,video/webm" onChange={(e)=>setShortFile(e.target.files?.[0]||null)} required/><small>MP4/WebM · 최대 310MB. 초과 시 YouTube 링크를 이용해 주세요.</small></label><button className="hv-button hv-primary" disabled={busy||!shortFile||!shortTitle.trim()}>숏카 게시</button></form>}{shorts.length===0?<div className="hv-empty">아직 숏카가 없습니다. 첫 번째 짧은 영상을 올려보세요!</div>:<div className="hv-shorts-feed">{shorts.map((item)=><article className="hv-short-card" key={item.id}><video src={item.videoURL} controls playsInline preload="metadata"/><div className="hv-short-meta"><b>{item.title}</b><p>{item.caption}</p><small>{item.channelName} · @{item.ownerName}</small>{item.musicTitle&&<small>♫ {item.musicTitle}</small>}<div className="hv-social-actions"><button className="hv-button" onClick={()=>toggleShortReaction(item.id,"like")}>♥ 하트</button><button className="hv-button" onClick={()=>toggleShortReaction(item.id,"dislike")}>싫어요</button><button className="hv-button" onClick={()=>navigator.clipboard.writeText(window.location.origin+"?short="+item.id).then(()=>setNotice("숏카 링크를 복사했습니다."))}>공유</button><button className="hv-button" onClick={()=>reportContent("short",item.id)}>신고</button></div><form onSubmit={(e)=>addShortComment(e,item.id)}><input value={shortCommentText[item.id]||""} onChange={(e)=>setShortCommentText((v)=>({...v,[item.id]:e.target.value}))} maxLength={1000} placeholder="댓글을 입력하세요"/><button className="hv-button" disabled={!(shortCommentText[item.id]||"").trim()}>댓글</button></form>{(shortComments[item.id]||[]).map((comment)=><div className="hv-comment" key={comment.id}><b>{comment.ownerName}</b><p>{comment.text}</p><button onClick={()=>reportContent("comment",comment.id)}>신고</button><button onClick={()=>setShortCommentText((v)=>({...v,[item.id]:"@"+comment.ownerName+" "}))}>답글</button></div>)}</div></article>)}</div>}</section>}
         {tab === "announcements" && <section className="hv-section"><div className="hv-heading"><span className="hv-eyebrow">HOONVERSE NEWS</span><h1>공지사항</h1><p>훈버스 서비스 소식과 업데이트 안내를 확인하세요.</p></div><article className="hv-post-card"><span className="hv-eyebrow">서비스 업데이트</span><h2>크리에이터 채널 기능 확장</h2><p>채널별 작품, 커뮤니티, 구독 및 멤버십 구성 기능을 순차적으로 제공합니다. 결제 기능은 별도 연동 전까지 비활성 상태입니다.</p><small>2026. 12. 20. · HOONVERSE 운영팀</small></article><article className="hv-post-card"><span className="hv-eyebrow">안내</span><h2>AI 활용 작품 표시</h2><p>작품 등록 시 AI 활용 여부를 창작자가 직접 표시할 수 있습니다. 이 표시는 창작자의 제출 정보이며 자동 판정 결과를 의미하지 않습니다.</p><small>2026. 12. 20. · HOONVERSE 운영팀</small></article></section>}
         {tab === "home" && <section className="hv-creator-banner"><span className="hv-eyebrow">FOR CREATORS</span><h2>당신의 창작을 위한<br/><em>새로운 무대.</em></h2><p>작품을 공개하고 나만의 채널을 운영해 보세요.</p><button className="hv-button hv-primary" onClick={() => setTab("upload")}>크리에이터 시작하기 ↗</button></section>}
       </>}
