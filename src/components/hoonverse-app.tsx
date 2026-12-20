@@ -154,8 +154,9 @@ export function HoonverseApp() {
         const posts = snap.docs.map((d) => ({ id: d.id, ...d.data() }) as ChannelPost).sort((a,b) => (b.createdAt?.seconds ?? 0) - (a.createdAt?.seconds ?? 0));
         setChannelPosts(posts);
         if (privateChannel && currentChannel.ownerUid === user?.uid && storage) {
+          const storageInstance = storage;
           posts.filter((post) => post.storagePath && !post.fileUrl).forEach((post) => {
-            getDownloadURL(ref(storage, post.storagePath!)).then((url) => {
+            getDownloadURL(ref(storageInstance, post.storagePath!)).then((url) => {
               if (active) setChannelPosts((items) => items.map((item) => item.id === post.id ? { ...item, fileUrl: url } : item));
             }).catch(() => undefined);
           });
