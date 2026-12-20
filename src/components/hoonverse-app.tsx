@@ -24,7 +24,7 @@ import { httpsCallable } from "firebase/functions";
 type MembershipTier = { id: string; name: string; price: number; description: string };
 type Channel = { id: string; name: string; description: string; ownerUid: string; ownerName: string; ownerPhotoURL?: string; avatarURL?: string; bannerURL?: string; visibility: "public" | "unlisted" | "private"; membershipTiers?: MembershipTier[]; createdAt?: { seconds: number } };
 type Work = { id: string; title: string; description: string; category: "anime" | "movie" | "book" | "music"; channelId: string; channelName: string; ownerUid: string; ownerName: string; fileUrl?: string; fileType?: string; youtubeId?: string; visibility?: "public" | "unlisted" | "private"; aiUsed?: boolean; createdAt?: { seconds: number } };
-type ChannelPost = { id: string; channelId: string; ownerUid: string; text: string; fileUrl?: string; fileName?: string; fileType?: string; visibility: "public" | "private"; createdAt?: { seconds: number } };
+type ChannelPost = { id: string; channelId: string; ownerUid: string; text: string; fileUrl?: string; fileName?: string; fileType?: string; storagePath?: string; visibility: "public" | "private"; createdAt?: { seconds: number } };
 
 const categories = [{ id: "all", label: "전체" }, { id: "anime", label: "✨ 창작 애니" }, { id: "movie", label: "🎬 창작 영화" }, { id: "book", label: "📚 PDF 도서" }, { id: "music", label: "🎵 음악" }];
 const categoryName: Record<string, string> = { anime: "창작 애니메이션", movie: "창작 영화", book: "PDF 도서", music: "창작 음악" };
@@ -149,7 +149,18 @@ export function HoonverseApp() {
     if (privateChannel && currentChannel.ownerUid !== user?.uid) { setChannelPosts([]); return; }
     const postsCollection = privateChannel ? "privateChannelPosts" : "channelPosts";
     getDocs(query(collection(db, postsCollection), where("channelId", "==", selectedChannelId), limit(50)))
-      .then((snap) => { if (active) setChannelPosts(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as ChannelPost).sort((a,b) => (b.createdAt?.seconds ?? 0) - (a.createdAt?.seconds ?? 0))); })
+      .then((snap) => {
+        if (!active) return;
+        const posts = snap.docs.map((d) => ({ id: d.id, ...d.data() }) as ChannelPost).sort((a,b) => (b.createdAt?.seconds ?? 0) - (a.createdAt?.seconds ?? 0));
+        setChannelPosts(posts);
+        if (privateChannel && currentChannel.ownerUid === user?.uid && storage) {
+          posts.filter((post) => post.storagePath && !post.fileUrl).forEach((post) => {
+            getDownloadURL(ref(storage, post.storagePath!)).then((url) => {
+              if (active) setChannelPosts((items) => items.map((item) => item.id === post.id ? { ...item, fileUrl: url } : item));
+            }).catch(() => undefined);
+          });
+        }
+      })
       .catch(() => { if (active) setNotice("채널 커뮤니티를 불러오지 못했습니다."); });
     if (user) getDocs(query(collection(db, "channelSubscriptions"), where("subscriberUid", "==", user.uid), limit(500)))
       .then((snap) => { if (active) setSubscribedChannelIds(snap.docs.map((d) => String(d.data().channelId))); })
@@ -443,7 +454,7 @@ export function HoonverseApp() {
         if (!privateChannel) fileUrl = await getDownloadURL(fileRef);
       }
       await setDoc(postRef, { channelId: selectedChannel.id, ownerUid: user.uid, text, fileUrl, storagePath, fileName: channelPostFile?.name ?? "", fileType: channelPostFile?.type ?? "", visibility: privateChannel ? "private" : "public", createdAt: serverTimestamp() });
-      setChannelPosts((items) => [{ id: postRef.id, channelId: selectedChannel.id, ownerUid: user.uid, text, fileUrl, fileName: channelPostFile?.name ?? "", fileType: channelPostFile?.type ?? "", visibility: privateChannel ? "private" : "public" }, ...items]);
+      setChannelPosts((items) => [{ id: postRef.id, channelId: selectedChannel.id, ownerUid: user.uid, text, fileUrl, fileName: channelPostFile?.name ?? "", fileType: channelPostFile?.type ?? "", storagePath, visibility: privateChannel ? "private" : "public" }, ...items]);
       setChannelPostText(""); setChannelPostFile(null);
       setNotice("커뮤니티 게시물이 등록되었습니다.");
     } catch (error) {
