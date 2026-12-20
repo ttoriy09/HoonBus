@@ -7,7 +7,7 @@ initializeApp();
 const db = getFirestore();
 
 export const changePasswordSecurely = onCall(
-  { region: "asia-northeast3", enforceAppCheck: true },
+  { region: "asia-northeast3" },
   async (request) => {
     if (!request.auth) throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
     const uid = request.auth.uid;
