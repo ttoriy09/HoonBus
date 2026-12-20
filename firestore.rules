@@ -54,7 +54,7 @@ service cloud.firestore {
         && request.resource.data.aiUsed is bool;
       allow update: if ((signedIn() && resource.data.ownerUid == request.auth.uid) || isModerator())
         && request.resource.data.ownerUid == resource.data.ownerUid
-        && ((isModerator() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'description', 'updatedAt', 'moderationStatus', 'moderationNote', 'published', 'visibility', 'reviewedAt', 'reviewedBy'])) || (!isModerator() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'description', 'updatedAt'])) || (signedIn() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['viewsCount']) && request.resource.data.viewsCount == resource.data.get('viewsCount', 0) + 1))
+        && ((isModerator() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'description', 'updatedAt', 'moderationStatus', 'moderationNote', 'published', 'visibility', 'reviewedAt', 'reviewedBy'])) || (!isModerator() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'description', 'updatedAt', 'visibility', 'published']) && request.resource.data.visibility in ['public', 'unlisted', 'private'] && request.resource.data.published == (request.resource.data.visibility != 'private' && resource.data.moderationStatus == 'approved')) || (signedIn() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['viewsCount']) && request.resource.data.viewsCount == resource.data.get('viewsCount', 0) + 1))
         && request.resource.data.title is string
         && request.resource.data.title.size() > 0
         && request.resource.data.title.size() <= 80
