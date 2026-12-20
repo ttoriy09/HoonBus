@@ -68,12 +68,14 @@ service cloud.firestore {
     }
 
     match /channelSubscriptions/{subscriptionId} {
-      allow read: if true;
+      allow read: if signedIn() && resource.data.subscriberUid == request.auth.uid;
       allow create: if signedIn()
         && request.resource.data.subscriberUid == request.auth.uid
         && request.resource.data.channelId is string
         && request.resource.data.ownerUid is string
-        && request.resource.data.ownerUid != request.auth.uid;
+        && request.resource.data.ownerUid != request.auth.uid
+        && exists(/databases/$(database)/documents/channels/$(request.resource.data.channelId))
+        && get(/databases/$(database)/documents/channels/$(request.resource.data.channelId)).data.ownerUid == request.resource.data.ownerUid;
       allow delete: if signedIn() && resource.data.subscriberUid == request.auth.uid;
       allow update: if false;
     }
