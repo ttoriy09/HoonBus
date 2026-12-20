@@ -196,3 +196,34 @@ body:has(.hv-shell.theme-light):before{background:radial-gradient(40% 35% at 18%
 }
 @media(min-width:1440px){.hv-shell{max-width:1600px}.hv-hero h1{font-size:68px}}
 @media(max-width:700px){.hv-upload-step{padding:17px}.hv-step-actions{flex-direction:column}.hv-step-actions .hv-button{width:100%}.hv-upload-summary{grid-template-columns:1fr;gap:5px}.hv-upload-summary dd{margin-bottom:8px}}
+
+
+/* Light-mode contrast fix: legal and copyright notices */
+.theme-light .hv-policy-warning,
+.hv-shell.theme-light .hv-policy-warning{
+  background:#fff7ed;
+  border:1px solid #fdba74;
+  color:#7c2d12;
+  box-shadow:0 4px 14px rgba(124,45,18,.06);
+}
+.theme-light .hv-policy-warning b,
+.hv-shell.theme-light .hv-policy-warning b{
+  color:#9a3412;
+}
+.theme-light .hv-policy-warning p,
+.hv-shell.theme-light .hv-policy-warning p{
+  color:#7c2d12;
+}
+.theme-light .hv-policy-warning a,
+.hv-shell.theme-light .hv-policy-warning a{
+  color:#1d4ed8;
+  text-decoration:underline;
+}
+.theme-light .hv-rights-check,
+.hv-shell.theme-light .hv-rights-check{
+  color:#1e293b;
+  background:#eff6ff;
+  border-color:#93c5fd;
+}
+.theme-light .hv-rights-check input,
+.hv-shell.theme-light .hv-rights-check input{accent-color:#2563eb}
