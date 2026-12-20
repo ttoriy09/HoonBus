@@ -227,3 +227,6 @@ body:has(.hv-shell.theme-light):before{background:radial-gradient(40% 35% at 18%
 }
 .theme-light .hv-rights-check input,
 .hv-shell.theme-light .hv-rights-check input{accent-color:#2563eb}
+
+
+.hv-notification-unread{border-color:var(--hv-accent,#7c5cff)!important;background:rgba(124,92,255,.08)!important}.hv-admin-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;margin:18px 0}.hv-admin-stats .hv-form{margin:0}.hv-social-actions .hv-button.active{border-color:var(--hv-accent,#7c5cff);background:rgba(124,92,255,.18);font-weight:700}
