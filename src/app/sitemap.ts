@@ -1,5 +1,8 @@
 import type { MetadataRoute } from "next";
 
+// Static export requires metadata routes to be explicitly static.
+export const dynamic = "force-static";
+
 const siteUrl = "https://hooniverse-6dc53-22025.web.app";
 
 export default function sitemap(): MetadataRoute.Sitemap {
