@@ -40,6 +40,7 @@ export default function TermsPage() {
         <p className="hv-document-footnote">본 문서는 서비스 출시 전 검토가 필요한 초안이며, 실제 운영 조건과 관련 법령 검토를 거쳐 확정해야 합니다.</p>
         <Link className="hv-document-back" href="/privacy/">개인정보 처리방침 보기 →</Link>
       </article>
+      <footer className="hv-footer"><span>훈버스 HOONVERSE · HOON 카툰 스튜디오</span><nav className="hv-footer-links"><Link href="/terms/">📄 서비스 이용약관</Link><Link href="/privacy/">🔐 개인정보 처리방침</Link></nav><div className="hv-footer-contact"><span>👤 담당자 한채호</span><span>✉️ <a href="mailto:hanchaeho0914@naver.com">hanchaeho0914@naver.com</a></span><span>📍 사업장 소재지 서울특별시</span></div><small>© HOONVERSE. All rights reserved.</small></footer>
     </main>
   );
 }
