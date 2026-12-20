@@ -7,14 +7,17 @@ import {
   onAuthStateChanged,
   signInWithEmailAndPassword,
   signOut,
-  updateProfile
+  updateProfile,
+  EmailAuthProvider,
+  reauthenticateWithCredential,
+  deleteUser
 } from "firebase/auth";
 import type { User } from "firebase/auth";
 import {
   addDoc, collection, getDocs, limit, orderBy, query, serverTimestamp,
-  where
+  where, doc, setDoc, deleteDoc
 } from "firebase/firestore";
-import { getDownloadURL, ref, uploadBytesResumable } from "firebase/storage";
+import { getDownloadURL, ref, uploadBytesResumable, listAll, deleteObject } from "firebase/storage";
 import { auth, db, storage } from "@/lib/firebase";
 
 type Channel = { id: string; name: string; description: string; ownerUid: string; ownerName: string; createdAt?: { seconds: number } };
@@ -49,6 +52,10 @@ export function HoonverseApp() {
   const [authEmail, setAuthEmail] = useState("");
   const [authPassword, setAuthPassword] = useState("");
   const [authName, setAuthName] = useState("");
+  const [profileName, setProfileName] = useState("");
+  const [profileBio, setProfileBio] = useState("");
+  const [followingIds, setFollowingIds] = useState<string[]>([]);
+  const [deletePassword, setDeletePassword] = useState("");
 
   useEffect(() => {
     if (!auth) { setAuthReady(true); return; }
@@ -67,6 +74,21 @@ export function HoonverseApp() {
       setWorks(workSnap.docs.map((d) => ({ id: d.id, ...d.data() }) as Work).sort((a, b) => (b.createdAt?.seconds ?? 0) - (a.createdAt?.seconds ?? 0)));
     }).catch(() => { if (active) setNotice("콘텐츠를 불러오지 못했습니다. Firebase 설정과 보안 규칙을 확인해 주세요."); });
     return () => { active = false; };
+  }, [user]);
+
+  useEffect(() => {
+    if (!user || !db) { setFollowingIds([]); return; }
+    getDocs(query(collection(db, "follows"), where("followerUid", "==", user.uid)))
+      .then((snap) => setFollowingIds(snap.docs.map((d) => String(d.data().followingUid))))
+      .catch(() => setNotice("팔로우 정보를 불러오지 못했습니다."));
+  }, [user]);
+
+  useEffect(() => {
+    setProfileName(user?.displayName ?? "");
+    if (!user || !db) { setProfileBio(""); return; }
+    getDocs(query(collection(db, "users"), where("__name__", "==", user.uid)))
+      .then((snap) => setProfileBio(snap.docs[0]?.data().bio ?? ""))
+      .catch(() => setProfileBio(""));
   }, [user]);
 
   const filteredWorks = useMemo(() => works.filter((work) =>
@@ -158,7 +180,76 @@ export function HoonverseApp() {
     finally { setBusy(false); }
   }
 
+
   const ownChannels = channels.filter((channel) => channel.ownerUid === user?.uid);
+
+  async function saveProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!user || !db) return;
+    const cleanName = profileName.trim();
+    const cleanBio = profileBio.trim();
+    if (!cleanName) return setNotice("닉네임을 입력해 주세요.");
+    setBusy(true);
+    try {
+      await updateProfile(user, { displayName: cleanName });
+      await setDoc(doc(db, "users", user.uid), {
+        displayName: cleanName, bio: cleanBio, email: user.email ?? "",
+        updatedAt: serverTimestamp()
+      }, { merge: true });
+      setProfileName(cleanName);
+      setNotice("프로필이 저장되었습니다.");
+    } catch { setNotice("프로필 저장에 실패했습니다. Firestore 규칙을 확인해 주세요."); }
+    finally { setBusy(false); }
+  }
+
+  async function toggleFollow(channel: Channel) {
+    if (!user || !db) { setShowAuth(true); setMode("login"); return; }
+    if (channel.ownerUid === user.uid) return setNotice("내 채널은 팔로우할 수 없습니다.");
+    const followRef = doc(db, "follows", user.uid + "_" + channel.ownerUid);
+    try {
+      if (followingIds.includes(channel.ownerUid)) {
+        await deleteDoc(followRef);
+        setFollowingIds((ids) => ids.filter((id) => id !== channel.ownerUid));
+        setNotice("팔로우를 취소했습니다.");
+      } else {
+        await setDoc(followRef, { followerUid: user.uid, followingUid: channel.ownerUid, channelId: channel.id, createdAt: serverTimestamp() });
+        setFollowingIds((ids) => [...ids, channel.ownerUid]);
+        setNotice("크리에이터를 팔로우했습니다.");
+      }
+    } catch { setNotice("팔로우 처리에 실패했습니다. Firestore 규칙을 확인해 주세요."); }
+  }
+
+  async function withdrawAccount() {
+    if (!user || !db || !storage || !user.email) return setNotice("이메일 계정으로 로그인한 경우에만 탈퇴할 수 있습니다.");
+    if (!deletePassword) return setNotice("본인 확인을 위해 현재 비밀번호를 입력해 주세요.");
+    if (!window.confirm("정말 탈퇴할까요? 내 프로필, 채널, 작품 파일과 팔로우 정보가 삭제되며 복구할 수 없습니다.")) return;
+    setBusy(true);
+    try {
+      await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, deletePassword));
+      const [myWorks, myChannels, asFollower, asFollowing] = await Promise.all([
+        getDocs(query(collection(db, "works"), where("ownerUid", "==", user.uid))),
+        getDocs(query(collection(db, "channels"), where("ownerUid", "==", user.uid))),
+        getDocs(query(collection(db, "follows"), where("followerUid", "==", user.uid))),
+        getDocs(query(collection(db, "follows"), where("followingUid", "==", user.uid)))
+      ]);
+      const relatedDocs = [...myWorks.docs, ...myChannels.docs, ...asFollower.docs, ...asFollowing.docs];
+      await Promise.all(relatedDocs.map((item) => deleteDoc(item.ref)));
+      await deleteDoc(doc(db, "users", user.uid)).catch(() => undefined);
+      const stored = await listAll(ref(storage, "users/" + user.uid + "/works")).catch(() => ({ items: [] }));
+      await Promise.all(stored.items.map((item) => deleteObject(item)));
+      await deleteUser(user);
+      setUser(null); setFollowingIds([]); setDeletePassword("");
+      setNotice("계정 탈퇴가 완료되었습니다.");
+    } catch (error) {
+      const code = (error as { code?: string }).code;
+      setNotice(code === "auth/wrong-password" || code === "auth/invalid-credential"
+        ? "비밀번호가 올바르지 않습니다."
+        : code === "auth/requires-recent-login"
+          ? "보안을 위해 다시 로그인한 뒤 탈퇴를 진행해 주세요."
+          : "탈퇴에 실패했습니다. Firebase 권한과 계정 상태를 확인해 주세요.");
+    } finally { setBusy(false); }
+  }
+
 
   return (
     <main className="hv-shell">
@@ -186,7 +277,7 @@ export function HoonverseApp() {
         </section>}
         {tab === "channels" && <section className="hv-section"><div className="hv-heading"><div><span className="hv-eyebrow">CREATOR CHANNELS</span><h1>크리에이터 채널</h1><p>좋아하는 창작자의 세계를 만나보세요.</p></div></div>
           {user && <form className="hv-form hv-channel-form" onSubmit={createChannel}><h2>＋ 내 채널 개설</h2><input value={channelName} onChange={(e) => setChannelName(e.target.value)} required maxLength={40} placeholder="채널 이름"/><textarea value={channelDescription} onChange={(e) => setChannelDescription(e.target.value)} required maxLength={300} placeholder="채널 소개"/><button className="hv-button hv-primary" disabled={busy}>채널 개설</button></form>}
-          <div className="hv-channel-grid">{channels.map((channel) => <article className="hv-channel" key={channel.id}><span className="hv-channel-icon">✦</span><h3>{channel.name}</h3><p>{channel.description}</p><small>{channel.ownerName}</small></article>)}</div>
+          <div className="hv-channel-grid">{channels.map((channel) => <article className="hv-channel" key={channel.id}><span className="hv-channel-icon">✦</span><h3>{channel.name}</h3><p>{channel.description}</p><small>{channel.ownerName}</small>{user && channel.ownerUid !== user.uid && <button className={`hv-button ${followingIds.includes(channel.ownerUid) ? "" : "hv-primary"}`} onClick={() => toggleFollow(channel)}>{followingIds.includes(channel.ownerUid) ? "팔로우 중 · 취소" : "＋ 팔로우"}</button>}{channel.ownerUid === user?.uid && <small className="hv-own-label">내 채널</small>}</article>)}</div>
         </section>}
         {tab === "upload" && <section className="hv-section"><div className="hv-heading"><span className="hv-eyebrow">CREATOR STUDIO</span><h1>작품 업로드</h1><p>본인 채널에 창작 작품을 게시하세요.</p></div>
           {!user ? <button className="hv-button hv-primary" onClick={() => { setMode("login"); setShowAuth(true); }}>로그인 후 업로드하기</button> : ownChannels.length === 0 ? <div className="hv-form"><p>작품을 올리기 전에 크리에이터 채널을 먼저 개설해 주세요.</p><button className="hv-button hv-primary" onClick={() => setTab("channels")}>채널 개설하기</button></div> :
@@ -200,7 +291,7 @@ export function HoonverseApp() {
             <button className="hv-button hv-primary" disabled={busy}>{busy ? "처리 중..." : "작품 게시하기"}</button>
           </form>}
         </section>}
-        {tab === "my" && <section className="hv-section"><span className="hv-eyebrow">MY HOONVERSE</span><h1>MY</h1>{user ? <div className="hv-form"><h2>{user.displayName || "훈버스 크리에이터"}</h2><p>{user.email}</p><p>내 채널 {ownChannels.length}개 · 공개 작품 {works.filter((work) => work.ownerUid === user.uid).length}개</p><button className="hv-button" onClick={() => auth && signOut(auth)}>로그아웃</button></div> : <button className="hv-button hv-primary" onClick={() => { setMode("login"); setShowAuth(true); }}>로그인 / 회원가입</button>}</section>}
+        {tab === "my" && <section className="hv-section"><span className="hv-eyebrow">MY HOONVERSE</span><h1>MY</h1>{user ? <><div className="hv-form"><h2>{user.displayName || "훈버스 크리에이터"}</h2><p>{user.email}</p><p>내 채널 {ownChannels.length}개 · 공개 작품 {works.filter((work) => work.ownerUid === user.uid).length}개 · 팔로잉 {followingIds.length}명</p></div><form className="hv-form" onSubmit={saveProfile}><h2>프로필 편집</h2><label>닉네임<input value={profileName} onChange={(e) => setProfileName(e.target.value)} required maxLength={30}/></label><label>자기소개<textarea value={profileBio} onChange={(e) => setProfileBio(e.target.value)} maxLength={300} placeholder="나와 내 창작 활동을 소개해 보세요."/></label><button className="hv-button hv-primary" disabled={busy}>프로필 저장</button></form><div className="hv-form"><h2>계정 관리</h2><button className="hv-button" type="button" onClick={() => auth && signOut(auth)}>로그아웃</button><label>회원 탈퇴 전 본인 확인<input type="password" value={deletePassword} onChange={(e) => setDeletePassword(e.target.value)} placeholder="현재 비밀번호"/></label><button className="hv-button hv-danger" type="button" disabled={busy} onClick={withdrawAccount}>회원 탈퇴</button><small>탈퇴하면 내 프로필, 채널, 작품 파일 및 팔로우 관계가 삭제됩니다. 복구할 수 없습니다.</small></div></> : <button className="hv-button hv-primary" onClick={() => { setMode("login"); setShowAuth(true); }}>로그인 / 회원가입</button>}</section>}
         {(tab === "home" || tab === "music") && <section className="hv-section" id="hv-library"><div className="hv-heading"><span className="hv-eyebrow">{tab === "music" ? "MUSIC ON" : "DISCOVER"}</span><h2>{tab === "music" ? "창작 음악 라이브러리" : "창작 라이브러리"}</h2><p>{tab === "music" ? "크리에이터의 오리지널 사운드를 만나보세요." : "새로운 작품과 크리에이터를 발견하세요."}</p></div>
           <div className="hv-filters">{(tab === "music" ? [categories[4]] : categories).map((item) => <button key={item.id} className={category === item.id ? "active" : ""} onClick={() => setCategory(item.id)}>{item.label}</button>)}<input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="작품명, 크리에이터 검색"/></div>
           <div className="hv-work-grid">{filteredWorks.map((work) => <button className="hv-work-card" key={work.id} onClick={() => setSelected(work)}><span className={`hv-art ${work.category}`}>{work.category === "music" ? "♫" : work.category === "book" ? "▤" : "▶"}</span><span className="hv-work-type">{categoryName[work.category]}</span><b>{work.title}</b><small>{work.channelName} · {work.ownerName}</small><p>{work.description}</p></button>)}</div>
