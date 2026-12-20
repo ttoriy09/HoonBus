@@ -65,6 +65,13 @@ export function HoonverseApp() {
   const [channelPosts, setChannelPosts] = useState<ChannelPost[]>([]);
   const [channelPostText, setChannelPostText] = useState("");
   const [channelPostFile, setChannelPostFile] = useState<File | null>(null);
+  const [editingPostId, setEditingPostId] = useState<string | null>(null);
+  const [editingPostText, setEditingPostText] = useState("");
+  const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
+  const [editingCommentText, setEditingCommentText] = useState("");
+  const [editingWork, setEditingWork] = useState<Work | null>(null);
+  const [editingWorkTitle, setEditingWorkTitle] = useState("");
+  const [editingWorkDescription, setEditingWorkDescription] = useState("");
   const [channelSubscriberCount, setChannelSubscriberCount] = useState(0);
   const [subscribedChannelIds, setSubscribedChannelIds] = useState<string[]>([]);
   const [membershipTiers, setMembershipTiers] = useState<MembershipTier[]>([{ id: "tier-1", name: "서포터", price: 4900, description: "창작 활동을 응원하는 멤버십" }]);
@@ -178,14 +185,18 @@ export function HoonverseApp() {
     Promise.all([
       getDocs(query(collection(db, "channels"), where("visibility", "==", "public"), orderBy("createdAt", "desc"), limit(60))),
       getDocs(query(collection(db, "works"), where("published", "==", true), where("visibility", "==", "public"), limit(100))),
-      user ? getDocs(query(collection(db, "channels"), where("ownerUid", "==", user.uid), limit(60))) : Promise.resolve(null)
-    ]).then(([publicChannelSnap, workSnap, ownChannelSnap]) => {
+      user ? getDocs(query(collection(db, "channels"), where("ownerUid", "==", user.uid), limit(60))) : Promise.resolve(null),
+      user ? getDocs(query(collection(db, "works"), where("ownerUid", "==", user.uid), limit(100))) : Promise.resolve(null)
+    ]).then(([publicChannelSnap, workSnap, ownChannelSnap, ownWorkSnap]) => {
       if (!active) return;
       const mergedChannels = new Map<string, Channel>();
       publicChannelSnap.docs.forEach((d) => mergedChannels.set(d.id, { id: d.id, ...d.data() } as Channel));
       ownChannelSnap?.docs.forEach((d) => mergedChannels.set(d.id, { id: d.id, ...d.data() } as Channel));
       setChannels([...mergedChannels.values()].sort((a, b) => (b.createdAt?.seconds ?? 0) - (a.createdAt?.seconds ?? 0)));
-      setWorks(workSnap.docs.map((d) => ({ id: d.id, ...d.data() }) as Work).sort((a, b) => (b.createdAt?.seconds ?? 0) - (a.createdAt?.seconds ?? 0)));
+      const mergedWorks = new Map<string, Work>();
+      workSnap.docs.forEach((d) => mergedWorks.set(d.id, { id: d.id, ...d.data() } as Work));
+      ownWorkSnap?.docs.forEach((d) => mergedWorks.set(d.id, { id: d.id, ...d.data() } as Work));
+      setWorks([...mergedWorks.values()].sort((a, b) => (b.createdAt?.seconds ?? 0) - (a.createdAt?.seconds ?? 0)));
     }).catch((error: unknown) => {
       if (!active) return;
       const code = (error as { code?: string })?.code ?? "unknown";
@@ -638,6 +649,93 @@ export function HoonverseApp() {
     } catch { setNotice("반응을 저장하지 못했습니다."); }
   }
 
+  async function saveWorkEdits(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!user || !db || !editingWork || editingWork.ownerUid !== user.uid) return;
+    const cleanTitle = editingWorkTitle.trim();
+    const cleanDescription = editingWorkDescription.trim();
+    if (!cleanTitle || cleanTitle.length > 80 || cleanDescription.length > 500) return setNotice("제목은 1~80자, 설명은 500자 이내로 입력해 주세요.");
+    setBusy(true);
+    try {
+      await updateDoc(doc(db, "works", editingWork.id), { title: cleanTitle, description: cleanDescription, updatedAt: serverTimestamp() });
+      const updated = { ...editingWork, title: cleanTitle, description: cleanDescription };
+      setWorks((items) => items.map((item) => item.id === updated.id ? updated : item));
+      setSelected((current) => current?.id === updated.id ? updated : current);
+      setEditingWork(null);
+      setNotice("작품 제목과 설명을 수정했습니다.");
+    } catch { setNotice("작품 수정에 실패했습니다. Firestore 규칙 배포 상태를 확인해 주세요."); }
+    finally { setBusy(false); }
+  }
+
+  async function deleteWork(work: Work) {
+    if (!user || !db || !storage || work.ownerUid !== user.uid) return;
+    if (!window.confirm("이 작품과 저장된 파일 및 썸네일을 삭제할까요? 이 작업은 되돌릴 수 없습니다.")) return;
+    setBusy(true);
+    try {
+      if (work.storagePath) await deleteObject(ref(storage, work.storagePath)).catch(() => undefined);
+      await deleteObject(ref(storage, `users/${user.uid}/thumbnails/${work.id}`)).catch(() => undefined);
+      await deleteDoc(doc(db, "works", work.id));
+      setWorks((items) => items.filter((item) => item.id !== work.id));
+      if (selected?.id === work.id) setSelected(null);
+      setEditingWork(null);
+      setNotice("작품과 연결된 파일을 삭제했습니다.");
+    } catch { setNotice("작품 삭제에 실패했습니다. 권한과 Storage 규칙을 확인해 주세요."); }
+    finally { setBusy(false); }
+  }
+
+  async function saveCommentEdit(commentId: string, contentType: "work" | "short", contentId: string) {
+    if (!user || !db || !editingCommentText.trim()) return;
+    const current = contentType === "work"
+      ? workComments.find((item) => item.id === commentId)
+      : (shortComments[contentId] || []).find((item) => item.id === commentId);
+    if (!current || current.ownerUid !== user.uid) return;
+    const cleanText = editingCommentText.trim().slice(0, 1000);
+    try {
+      await updateDoc(doc(db, "contentComments", commentId), { text: cleanText, updatedAt: serverTimestamp() });
+      if (contentType === "work") setWorkComments((items) => items.map((item) => item.id === commentId ? { ...item, text: cleanText } : item));
+      else setShortComments((items) => ({ ...items, [contentId]: (items[contentId] || []).map((item) => item.id === commentId ? { ...item, text: cleanText } : item) }));
+      setEditingCommentId(null); setEditingCommentText("");
+      setNotice("댓글을 수정했습니다.");
+    } catch { setNotice("댓글 수정에 실패했습니다."); }
+  }
+
+  async function deleteComment(commentId: string, contentType: "work" | "short", contentId: string) {
+    if (!user || !db) return;
+    const current = contentType === "work"
+      ? workComments.find((item) => item.id === commentId)
+      : (shortComments[contentId] || []).find((item) => item.id === commentId);
+    if (!current || current.ownerUid !== user.uid || !window.confirm("이 댓글을 삭제할까요?")) return;
+    try {
+      await deleteDoc(doc(db, "contentComments", commentId));
+      if (contentType === "work") setWorkComments((items) => items.filter((item) => item.id !== commentId));
+      else setShortComments((items) => ({ ...items, [contentId]: (items[contentId] || []).filter((item) => item.id !== commentId) }));
+      setNotice("댓글을 삭제했습니다.");
+    } catch { setNotice("댓글 삭제에 실패했습니다."); }
+  }
+
+  async function saveChannelPostEdit(post: ChannelPost) {
+    if (!user || !db || post.ownerUid !== user.uid || !editingPostText.trim()) return;
+    const collectionName = post.visibility === "private" ? "privateChannelPosts" : "channelPosts";
+    const cleanText = editingPostText.trim().slice(0, 3000);
+    try {
+      await updateDoc(doc(db, collectionName, post.id), { text: cleanText, updatedAt: serverTimestamp() });
+      setChannelPosts((items) => items.map((item) => item.id === post.id ? { ...item, text: cleanText } : item));
+      setEditingPostId(null); setEditingPostText("");
+      setNotice("커뮤니티 게시글을 수정했습니다.");
+    } catch { setNotice("게시글 수정에 실패했습니다."); }
+  }
+
+  async function deleteChannelPost(post: ChannelPost) {
+    if (!user || !db || !storage || post.ownerUid !== user.uid || !window.confirm("게시글과 첨부 파일을 삭제할까요?")) return;
+    const collectionName = post.visibility === "private" ? "privateChannelPosts" : "channelPosts";
+    try {
+      await deleteDoc(doc(db, collectionName, post.id));
+      if (post.storagePath) await deleteObject(ref(storage, post.storagePath)).catch(() => undefined);
+      setChannelPosts((items) => items.filter((item) => item.id !== post.id));
+      setNotice("게시글과 첨부 파일을 삭제했습니다.");
+    } catch { setNotice("게시글 삭제에 실패했습니다."); }
+  }
+
   async function addWorkComment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selected || !user || !db || !workCommentText.trim()) { if (!user) { setShowAuth(true); setMode("login"); } return; }
@@ -852,7 +950,10 @@ export function HoonverseApp() {
             selected.category === "music" ? <audio src={selected.fileUrl} controls /> :
             <video src={selected.fileUrl} controls playsInline />}
         </div>
-        <span className="hv-eyebrow">{categoryName[selected.category]}</span><h1>{selected.title}</h1><p>{selected.description}</p><p className="hv-muted">{selected.channelName} · {selected.ownerName}</p>{selected.aiUsed && <span className="hv-ai-badge">AI 활용 작품</span>}{selected.moderationStatus === "manual_review" && selected.ownerUid === user?.uid && <span className="hv-remix-credit">AI 심사: 운영자 확인 대기 · {selected.moderationNote}</span>}{selected.remixOfId && <small className="hv-remix-credit">↗ 원작에서 파생된 리믹스 · 작품 ID {selected.remixOfId}</small>}<div className="hv-social-actions"><button className="hv-button" onClick={()=>toggleWorkReaction("like")}>♥ 좋아요</button><button className="hv-button" onClick={()=>toggleWorkReaction("dislike")}>싫어요</button><button className="hv-button" onClick={()=>navigator.clipboard.writeText(window.location.origin+window.location.pathname+"?work="+selected.id).then(()=>setNotice("작품 링크를 복사했습니다."))}>공유</button><button className="hv-button" onClick={()=>remixWork(selected)}>리믹스</button><button className="hv-button hv-danger" onClick={()=>reportContent("work",selected.id)}>신고</button></div><section className="hv-comments"><h2>댓글</h2><form onSubmit={addWorkComment}><textarea value={workCommentText} onChange={(e)=>setWorkCommentText(e.target.value)} maxLength={1000} placeholder="작품에 대한 생각을 남겨보세요."/><button className="hv-button hv-primary" disabled={!workCommentText.trim()}>댓글 등록</button></form>{workComments.map((comment)=><article className="hv-comment" key={comment.id}><b>{comment.ownerName}</b><p>{comment.text}</p><button onClick={()=>toggleCommentReaction(comment.id,"like")}>♥</button><button onClick={()=>toggleCommentReaction(comment.id,"dislike")}>싫어요</button><button onClick={()=>reportContent("comment",comment.id)}>신고</button></article>)}</section>
+        <span className="hv-eyebrow">{categoryName[selected.category]}</span><h1>{selected.title}</h1><p>{selected.description}</p>
+        {selected.ownerUid === user?.uid && <div className="hv-social-actions"><button className="hv-button" type="button" onClick={() => { setEditingWork(selected); setEditingWorkTitle(selected.title); setEditingWorkDescription(selected.description); }}>작품 정보 수정</button><button className="hv-button hv-danger" type="button" disabled={busy} onClick={() => deleteWork(selected)}>작품 삭제</button></div>}
+        {editingWork?.id === selected.id && <form className="hv-form" onSubmit={saveWorkEdits}><h3>작품 정보 편집</h3><label>작품 제목<input value={editingWorkTitle} onChange={(e) => setEditingWorkTitle(e.target.value)} maxLength={80} required/></label><label>작품 설명<textarea value={editingWorkDescription} onChange={(e) => setEditingWorkDescription(e.target.value)} maxLength={500}/></label><div className="hv-step-actions"><button type="button" className="hv-button" onClick={() => setEditingWork(null)}>취소</button><button className="hv-button hv-primary" disabled={busy}>변경사항 저장</button></div></form>}
+        <p className="hv-muted">{selected.channelName} · {selected.ownerName}</p>{selected.aiUsed && <span className="hv-ai-badge">AI 활용 작품</span>}{selected.moderationStatus === "manual_review" && selected.ownerUid === user?.uid && <span className="hv-remix-credit">AI 심사: 운영자 확인 대기 · {selected.moderationNote}</span>}{selected.remixOfId && <small className="hv-remix-credit">↗ 원작에서 파생된 리믹스 · 작품 ID {selected.remixOfId}</small>}<div className="hv-social-actions"><button className="hv-button" onClick={()=>toggleWorkReaction("like")}>♥ 좋아요</button><button className="hv-button" onClick={()=>toggleWorkReaction("dislike")}>싫어요</button><button className="hv-button" onClick={()=>navigator.clipboard.writeText(window.location.origin+window.location.pathname+"?work="+selected.id).then(()=>setNotice("작품 링크를 복사했습니다."))}>공유</button><button className="hv-button" onClick={()=>remixWork(selected)}>리믹스</button><button className="hv-button hv-danger" onClick={()=>reportContent("work",selected.id)}>신고</button></div><section className="hv-comments"><h2>댓글</h2><form onSubmit={addWorkComment}><textarea value={workCommentText} onChange={(e)=>setWorkCommentText(e.target.value)} maxLength={1000} placeholder="작품에 대한 생각을 남겨보세요."/><button className="hv-button hv-primary" disabled={!workCommentText.trim()}>댓글 등록</button></form>{workComments.map((comment)=><article className="hv-comment" key={comment.id}><b>{comment.ownerName}</b>{editingCommentId === comment.id ? <><textarea value={editingCommentText} onChange={(e)=>setEditingCommentText(e.target.value)} maxLength={1000}/><button className="hv-button hv-primary" onClick={()=>saveCommentEdit(comment.id,"work",selected.id)}>저장</button><button className="hv-button" onClick={()=>setEditingCommentId(null)}>취소</button></> : <p>{comment.text}</p>}{comment.ownerUid === user?.uid && editingCommentId !== comment.id && <><button className="hv-button" onClick={()=>{setEditingCommentId(comment.id);setEditingCommentText(comment.text);}}>수정</button><button className="hv-button hv-danger" onClick={()=>deleteComment(comment.id,"work",selected.id)}>삭제</button></>}<button onClick={()=>toggleCommentReaction(comment.id,"like")}>♥</button><button onClick={()=>toggleCommentReaction(comment.id,"dislike")}>싫어요</button><button onClick={()=>reportContent("comment",comment.id)}>신고</button></article>)}</section>
       </section> : selectedChannel ? <section className="hv-channel-page">
         <button className="hv-button" onClick={closeChannel}>← 채널 목록</button>
         <div className="hv-channel-cover" style={selectedChannel.bannerURL ? { backgroundImage: `linear-gradient(90deg,rgba(10,20,40,.72),rgba(10,20,40,.18)),url("${selectedChannel.bannerURL}")` } : undefined}>
@@ -862,7 +963,7 @@ export function HoonverseApp() {
         </div>
         <nav className="hv-channel-tabs"><button className={channelSection === "works" ? "active" : ""} onClick={() => setChannelSection("works")}>작품</button><button className={channelSection === "community" ? "active" : ""} onClick={() => setChannelSection("community")}>커뮤니티</button><button className={channelSection === "membership" ? "active" : ""} onClick={() => setChannelSection("membership")}>멤버십</button>{user?.uid === selectedChannel.ownerUid && <button className={channelSection === "settings" ? "active" : ""} onClick={() => { setMembershipTiers(selectedChannel.membershipTiers?.length ? selectedChannel.membershipTiers : [{ id: "tier-1", name: "서포터", price: 4900, description: "창작 활동을 응원하는 멤버십" }]); setChannelSection("settings"); }}>채널 설정</button>}</nav>
         {channelSection === "works" && <div className="hv-channel-content"><h2>채널 작품</h2><div className="hv-work-grid">{works.filter((work) => work.channelId === selectedChannel.id && (work.visibility === "public" || work.visibility === "unlisted")).map((work) => <button className="hv-work-card" key={work.id} onClick={() => setSelected(work)}>{work.thumbnailURL ? <img className="hv-work-card-image" src={work.thumbnailURL} alt=""/> : <span className={`hv-art ${work.category}`}>{work.category === "music" ? "♫" : work.category === "book" ? "▤" : work.category === "movie" ? "▣" : "✧"}</span>}<span className="hv-work-type">{categoryName[work.category]}</span>{work.aiUsed && <span className="hv-ai-badge">AI 활용</span>}<b>{work.title}</b>{work.aiUsed && <span className="hv-ai-badge">AI 활용</span>}<p>{work.description}</p></button>)}</div>{works.filter((work) => work.channelId === selectedChannel.id).length === 0 && <p className="hv-muted">아직 등록된 작품이 없습니다.</p>}</div>}
-        {channelSection === "community" && <div className="hv-channel-content"><h2>커뮤니티</h2>{user?.uid === selectedChannel.ownerUid && <form className="hv-form hv-post-form" onSubmit={publishChannelPost}><label>새 게시물<textarea value={channelPostText} onChange={(e) => setChannelPostText(e.target.value)} maxLength={3000} placeholder="구독자와 나눌 소식을 작성해 보세요."/></label><label>파일 첨부<input type="file" onChange={(e) => setChannelPostFile(e.target.files?.[0] ?? null)}/><small>문서·이미지·영상·음악 파일 등 최대 70MB</small></label>{channelPostFile && <small>선택 파일: {channelPostFile.name} · {(channelPostFile.size / 1024 / 1024).toFixed(1)}MB</small>}<button className="hv-button hv-primary" disabled={busy || (!channelPostText.trim() && !channelPostFile)}>게시하기</button></form>}{channelPosts.map((post) => <article className="hv-post-card" key={post.id}><p>{post.text}</p><div className="hv-social-actions"><button className="hv-button" onClick={()=>navigator.clipboard.writeText(window.location.href+"?channel="+selectedChannel.id).then(()=>setNotice("커뮤니티 링크를 복사했습니다."))}>공유</button><button className="hv-button" onClick={()=>toggleCommunityReaction(post.id,"like")}>♥ 좋아요</button><button className="hv-button" onClick={()=>toggleCommunityReaction(post.id,"dislike")}>싫어요</button><button className="hv-button hv-danger" onClick={()=>reportContent("community",post.id)}>신고</button></div>{post.fileName && (post.fileUrl ? <a href={post.fileUrl} target="_blank" rel="noreferrer">{post.fileName} 열기</a> : <small>비공개 첨부 파일 · 채널 소유자 전용</small>)}<small>{post.createdAt?.seconds ? new Date(post.createdAt.seconds * 1000).toLocaleString("ko-KR") : "방금 게시됨"}</small></article>)}{channelPosts.length === 0 && <p className="hv-muted">아직 커뮤니티 게시물이 없습니다.</p>}</div>}
+        {channelSection === "community" && <div className="hv-channel-content"><h2>커뮤니티</h2>{user?.uid === selectedChannel.ownerUid && <form className="hv-form hv-post-form" onSubmit={publishChannelPost}><label>새 게시물<textarea value={channelPostText} onChange={(e) => setChannelPostText(e.target.value)} maxLength={3000} placeholder="구독자와 나눌 소식을 작성해 보세요."/></label><label>파일 첨부<input type="file" onChange={(e) => setChannelPostFile(e.target.files?.[0] ?? null)}/><small>문서·이미지·영상·음악 파일 등 최대 70MB</small></label>{channelPostFile && <small>선택 파일: {channelPostFile.name} · {(channelPostFile.size / 1024 / 1024).toFixed(1)}MB</small>}<button className="hv-button hv-primary" disabled={busy || (!channelPostText.trim() && !channelPostFile)}>게시하기</button></form>}{channelPosts.map((post) => <article className="hv-post-card" key={post.id}>{editingPostId === post.id ? <><textarea value={editingPostText} onChange={(e)=>setEditingPostText(e.target.value)} maxLength={3000}/><div className="hv-social-actions"><button className="hv-button hv-primary" onClick={()=>saveChannelPostEdit(post)}>저장</button><button className="hv-button" onClick={()=>setEditingPostId(null)}>취소</button></div></> : <p>{post.text}</p>}{post.ownerUid === user?.uid && editingPostId !== post.id && <div className="hv-social-actions"><button className="hv-button" onClick={()=>{setEditingPostId(post.id);setEditingPostText(post.text);}}>게시글 수정</button><button className="hv-button hv-danger" onClick={()=>deleteChannelPost(post)}>게시글 삭제</button></div>}<div className="hv-social-actions"><button className="hv-button" onClick={()=>navigator.clipboard.writeText(window.location.href+"?channel="+selectedChannel.id).then(()=>setNotice("커뮤니티 링크를 복사했습니다."))}>공유</button><button className="hv-button" onClick={()=>toggleCommunityReaction(post.id,"like")}>♥ 좋아요</button><button className="hv-button" onClick={()=>toggleCommunityReaction(post.id,"dislike")}>싫어요</button><button className="hv-button hv-danger" onClick={()=>reportContent("community",post.id)}>신고</button></div>{post.fileName && (post.fileUrl ? <a href={post.fileUrl} target="_blank" rel="noreferrer">{post.fileName} 열기</a> : <small>비공개 첨부 파일 · 채널 소유자 전용</small>)}<small>{post.createdAt?.seconds ? new Date(post.createdAt.seconds * 1000).toLocaleString("ko-KR") : "방금 게시됨"}</small></article>)}{channelPosts.length === 0 && <p className="hv-muted">아직 커뮤니티 게시물이 없습니다.</p>}</div>}
         {channelSection === "membership" && <div className="hv-channel-content"><h2>채널 멤버십</h2><p className="hv-muted">크리에이터가 구성한 멤버십 안내입니다. 실제 결제 및 가입 기능은 준비 중입니다.</p><div className="hv-membership-grid">{(selectedChannel.membershipTiers ?? []).map((tier) => <article className="hv-membership-card" key={tier.id}><span className="hv-eyebrow">MEMBERSHIP</span><h3>{tier.name}</h3><strong>{tier.price.toLocaleString("ko-KR")}원 <small>/ 월</small></strong><p>{tier.description}</p><button className="hv-button" disabled>가입 기능 준비 중</button></article>)}</div>{!selectedChannel.membershipTiers?.length && <p className="hv-muted">아직 설정된 멤버십이 없습니다.</p>}</div>}
         {channelSection === "settings" && user?.uid === selectedChannel.ownerUid && <div className="hv-channel-content"><h2>채널 설정</h2><div className="hv-form"><label>채널 공개 범위<select value={selectedChannel.visibility} onChange={(e) => updateChannelVisibility(selectedChannel, e.target.value as Channel["visibility"])} disabled={busy}><option value="public">공개 — 검색과 채널 목록에 표시</option><option value="unlisted">일부 공개 — 링크를 통해 접근</option><option value="private">비공개 — 소유자만 접근</option></select></label><small>공개 범위를 변경하면 채널과 커뮤니티의 노출 범위가 바뀝니다.</small></div><form className="hv-form" onSubmit={saveMembershipTiers}><h3>멤버십 구성</h3>{membershipTiers.map((tier,index) => <div className="hv-tier-editor" key={tier.id}><label>멤버십 이름<input value={tier.name} maxLength={30} onChange={(e) => setMembershipTiers((items) => items.map((item,i) => i === index ? { ...item, name: e.target.value } : item))}/></label><label>월 가격 (원)<input type="number" min={0} max={1000000} step={100} value={tier.price} onChange={(e) => setMembershipTiers((items) => items.map((item,i) => i === index ? { ...item, price: Number(e.target.value) } : item))}/></label><label>혜택 소개<textarea value={tier.description} maxLength={300} onChange={(e) => setMembershipTiers((items) => items.map((item,i) => i === index ? { ...item, description: e.target.value } : item))}/></label>{membershipTiers.length > 1 && <button type="button" className="hv-button" onClick={() => setMembershipTiers((items) => items.filter((_,i) => i !== index))}>등급 삭제</button>}</div>)}{membershipTiers.length < 3 && <button type="button" className="hv-button" onClick={() => setMembershipTiers((items) => [...items,{ id: `tier-${Date.now()}`, name: "새 멤버십", price: 9900, description: "멤버십 혜택을 입력해 주세요." }])}>멤버십 등급 추가</button>}<small>가격과 혜택은 안내용 설정입니다. 실제 결제는 아직 연결되지 않았습니다.</small><button className="hv-button hv-primary" disabled={busy}>멤버십 설정 저장</button></form></div>}
       </section> : <>
@@ -905,7 +1006,7 @@ export function HoonverseApp() {
         {tab === "shorts" && <section className="hv-section hv-shorts-section"><div className="hv-heading"><span className="hv-eyebrow">SHORT FORM SOCIAL</span><h1>숏카</h1><p>크리에이터의 짧은 영상과 사운드를 세로 피드에서 만나보세요.</p></div>{user && ownChannels.length>0 && <form id="hv-short-upload" className="hv-form hv-short-upload" onSubmit={publishShort}>
             {shortUploadStep === 1 && <div className="hv-upload-step"><span className="hv-eyebrow">STEP 1 / 3</span><h2>숏카 저작권 및 법률 준수 동의</h2><div className="hv-policy-warning"><b>게시 전 필수 확인</b><p>저작권·초상권·상표권을 침해하거나 불법·유해한 영상을 게시하면 게시 중단, 삭제, 계정 이용 제한 및 관계 기관 통보 등 필요한 조치가 이루어질 수 있습니다. 관련 법령에 따른 책임이 발생할 수 있습니다.</p><p>방송통신심의위원회 등 관계 기관의 심의·조치 대상이 될 수 있으며, 훈버스는 관련 법령과 적법한 절차에 따라 대응합니다.</p></div><label className="hv-rights-check"><input type="checkbox" checked={shortRightsConfirmed} onChange={(e) => setShortRightsConfirmed(e.target.checked)}/> 내가 제작했거나 적법한 이용 허락을 받은 영상·음원만 사용합니다.</label><label className="hv-rights-check"><input type="checkbox" checked={shortLegalConfirmed} onChange={(e) => setShortLegalConfirmed(e.target.checked)}/> 불법·유해 콘텐츠를 게시하지 않고 이용약관 및 관련 법령을 준수하는 데 동의합니다.</label><button type="button" className="hv-button hv-primary" disabled={!shortRightsConfirmed || !shortLegalConfirmed} onClick={() => setShortUploadStep(2)}>동의하고 다음 단계로</button></div>}
             {shortUploadStep === 2 && <><div className="hv-step-indicator"><span>STEP 2 / 3</span><b>숏카 정보 및 파일 등록</b></div><h2>＋ 숏카 업로드</h2><label>영상 제목<input value={shortTitle} onChange={(e)=>setShortTitle(e.target.value)} required maxLength={80}/></label><label>영상 설명<textarea value={shortCaption} onChange={(e)=>setShortCaption(e.target.value)} maxLength={500}/></label><label>음악 / 사운드 제목<input value={shortMusicTitle} onChange={(e)=>setShortMusicTitle(e.target.value)} maxLength={100} placeholder="음악 또는 사운드 제목"/></label><label>음악 파일 (선택)<input type="file" accept="audio/*" onChange={(e)=>setShortMusicFile(e.target.files?.[0]||null)}/><small>MP3 등 오디오 · 최대 20MB</small></label><label>세로형 영상 파일<input type="file" accept="video/mp4,video/webm" onChange={(e)=>setShortFile(e.target.files?.[0]||null)} required/><small>MP4/WebM · 최대 310MB. 초과 시 YouTube 링크를 이용해 주세요.</small></label><div className="hv-step-actions"><button type="button" className="hv-button" onClick={() => setShortUploadStep(1)}>이전</button><button type="button" className="hv-button hv-primary" disabled={!shortFile || !shortTitle.trim()} onClick={() => setShortUploadStep(3)}>다음: 최종 확인</button></div></>}
-            {shortUploadStep === 3 && <div className="hv-upload-step"><span className="hv-eyebrow">STEP 3 / 3</span><h2>숏카 게시 전 최종 확인</h2><dl className="hv-upload-summary"><dt>영상 제목</dt><dd>{shortTitle || "미입력"}</dd><dt>선택 파일</dt><dd>{shortFile?.name || "파일 미선택"}</dd><dt>음악</dt><dd>{shortMusicTitle || "미등록"}</dd></dl><p className="hv-muted">권리 확인 및 법률 준수에 동의한 콘텐츠인지 마지막으로 확인해 주세요.</p><div className="hv-step-actions"><button type="button" className="hv-button" onClick={() => setShortUploadStep(2)}>수정하기</button><button className="hv-button hv-primary" disabled={busy || !shortRightsConfirmed || !shortLegalConfirmed || !shortFile}>{busy ? "게시 중..." : "동의 확인 후 숏카 게시"}</button></div></div>}</form>}{shorts.length===0?<div className="hv-empty">아직 숏카가 없습니다. 첫 번째 짧은 영상을 올려보세요!</div>:<div className="hv-shorts-feed">{shorts.map((item)=><article className="hv-short-card" id={`short-${item.id}`} key={item.id}><video src={item.videoURL} controls playsInline preload="metadata"/><div className="hv-short-meta"><b>{item.title}</b><p>{item.caption}</p><small>{item.channelName} · @{item.ownerName}</small>{item.musicTitle&&<small>♫ {item.musicTitle}</small>}{item.musicURL&&<audio className="hv-short-audio" src={item.musicURL} controls/>}{item.remixOfId&&<small className="hv-remix-credit">↗ 원작 숏카 리믹스 · ID {item.remixOfId}</small>}<div className="hv-social-actions"><button className="hv-button" onClick={()=>toggleShortReaction(item.id,"like")}>♥ 하트</button><button className="hv-button" onClick={()=>toggleShortReaction(item.id,"dislike")}>싫어요</button><button className="hv-button" onClick={()=>navigator.clipboard.writeText(window.location.origin+"?short="+item.id).then(()=>setNotice("숏카 링크를 복사했습니다."))}>공유</button><button className="hv-button" onClick={()=>reportContent("short",item.id)}>신고</button><button className="hv-button" onClick={()=>remixShort(item)}>리믹스</button></div><form onSubmit={(e)=>addShortComment(e,item.id)}><input value={shortCommentText[item.id]||""} onChange={(e)=>setShortCommentText((v)=>({...v,[item.id]:e.target.value}))} maxLength={1000} placeholder="댓글을 입력하세요"/><button className="hv-button" disabled={!(shortCommentText[item.id]||"").trim()}>댓글</button></form>{(shortComments[item.id]||[]).map((comment)=><div className="hv-comment" key={comment.id}><b>{comment.ownerName}</b><p>{comment.text}</p><button onClick={()=>toggleCommentReaction(comment.id,"like")}>♥</button><button onClick={()=>toggleCommentReaction(comment.id,"dislike")}>싫어요</button><button onClick={()=>reportContent("comment",comment.id)}>신고</button><button onClick={()=>setShortCommentText((v)=>({...v,[item.id]:"@"+comment.ownerName+" "}))}>답글</button></div>)}</div></article>)}</div>}</section>}
+            {shortUploadStep === 3 && <div className="hv-upload-step"><span className="hv-eyebrow">STEP 3 / 3</span><h2>숏카 게시 전 최종 확인</h2><dl className="hv-upload-summary"><dt>영상 제목</dt><dd>{shortTitle || "미입력"}</dd><dt>선택 파일</dt><dd>{shortFile?.name || "파일 미선택"}</dd><dt>음악</dt><dd>{shortMusicTitle || "미등록"}</dd></dl><p className="hv-muted">권리 확인 및 법률 준수에 동의한 콘텐츠인지 마지막으로 확인해 주세요.</p><div className="hv-step-actions"><button type="button" className="hv-button" onClick={() => setShortUploadStep(2)}>수정하기</button><button className="hv-button hv-primary" disabled={busy || !shortRightsConfirmed || !shortLegalConfirmed || !shortFile}>{busy ? "게시 중..." : "동의 확인 후 숏카 게시"}</button></div></div>}</form>}{shorts.length===0?<div className="hv-empty">아직 숏카가 없습니다. 첫 번째 짧은 영상을 올려보세요!</div>:<div className="hv-shorts-feed">{shorts.map((item)=><article className="hv-short-card" id={`short-${item.id}`} key={item.id}><video src={item.videoURL} controls playsInline preload="metadata"/><div className="hv-short-meta"><b>{item.title}</b><p>{item.caption}</p><small>{item.channelName} · @{item.ownerName}</small>{item.musicTitle&&<small>♫ {item.musicTitle}</small>}{item.musicURL&&<audio className="hv-short-audio" src={item.musicURL} controls/>}{item.remixOfId&&<small className="hv-remix-credit">↗ 원작 숏카 리믹스 · ID {item.remixOfId}</small>}<div className="hv-social-actions"><button className="hv-button" onClick={()=>toggleShortReaction(item.id,"like")}>♥ 하트</button><button className="hv-button" onClick={()=>toggleShortReaction(item.id,"dislike")}>싫어요</button><button className="hv-button" onClick={()=>navigator.clipboard.writeText(window.location.origin+"?short="+item.id).then(()=>setNotice("숏카 링크를 복사했습니다."))}>공유</button><button className="hv-button" onClick={()=>reportContent("short",item.id)}>신고</button><button className="hv-button" onClick={()=>remixShort(item)}>리믹스</button></div><form onSubmit={(e)=>addShortComment(e,item.id)}><input value={shortCommentText[item.id]||""} onChange={(e)=>setShortCommentText((v)=>({...v,[item.id]:e.target.value}))} maxLength={1000} placeholder="댓글을 입력하세요"/><button className="hv-button" disabled={!(shortCommentText[item.id]||"").trim()}>댓글</button></form>{(shortComments[item.id]||[]).map((comment)=><div className="hv-comment" key={comment.id}><b>{comment.ownerName}</b>{editingCommentId === comment.id ? <><textarea value={editingCommentText} onChange={(e)=>setEditingCommentText(e.target.value)} maxLength={1000}/><button className="hv-button hv-primary" onClick={()=>saveCommentEdit(comment.id,"short",item.id)}>저장</button><button className="hv-button" onClick={()=>setEditingCommentId(null)}>취소</button></> : <p>{comment.text}</p>}{comment.ownerUid === user?.uid && editingCommentId !== comment.id && <><button className="hv-button" onClick={()=>{setEditingCommentId(comment.id);setEditingCommentText(comment.text);}}>수정</button><button className="hv-button hv-danger" onClick={()=>deleteComment(comment.id,"short",item.id)}>삭제</button></>}<button onClick={()=>toggleCommentReaction(comment.id,"like")}>♥</button><button onClick={()=>toggleCommentReaction(comment.id,"dislike")}>싫어요</button><button onClick={()=>reportContent("comment",comment.id)}>신고</button><button onClick={()=>setShortCommentText((v)=>({...v,[item.id]:"@"+comment.ownerName+" "}))}>답글</button></div>)}</div></article>)}</div>}</section>}
         {tab === "home" && <section className="hv-creator-banner"><span className="hv-eyebrow">FOR CREATORS</span><h2>당신의 창작을 위한<br/><em>새로운 무대.</em></h2><p>작품을 공개하고 나만의 채널을 운영해 보세요.</p><button className="hv-button hv-primary" onClick={() => setTab("upload")}>크리에이터 시작하기 ↗</button></section>}
       </>}
 
