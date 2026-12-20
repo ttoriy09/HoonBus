@@ -1,0 +1,14 @@
+{
+  "projects": {
+    "default": "hooniverse-6dc53"
+  },
+  "targets": {
+    "hooniverse-6dc53": {
+      "hosting": {
+        "hooniverse-6dc53-22025": [
+          "hooniverse-6dc53-22025"
+        ]
+      }
+    }
+  }
+}
