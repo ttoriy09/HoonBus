@@ -17,6 +17,20 @@ service firebase.storage {
         && request.resource.contentType.matches('image/(jpeg|png|webp)');
       allow delete: if request.auth != null && request.auth.uid == userId;
     }
+    match /users/{userId}/channel-posts/{channelId}/{fileName} {
+      allow read: if true;
+      allow create, update: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.size <= 70 * 1024 * 1024;
+      allow delete: if request.auth != null && request.auth.uid == userId;
+    }
+    match /users/{userId}/private-channel-posts/{channelId}/{fileName} {
+      allow read: if request.auth != null && request.auth.uid == userId;
+      allow create, update: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.size <= 70 * 1024 * 1024;
+      allow delete: if request.auth != null && request.auth.uid == userId;
+    }
     match /users/{userId}/private-works/{fileName} {
       allow read: if request.auth != null && request.auth.uid == userId;
       allow create, update: if request.auth != null
