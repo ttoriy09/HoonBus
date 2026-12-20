@@ -21,7 +21,7 @@ import {
 import { getDownloadURL, ref, uploadBytesResumable, listAll, deleteObject } from "firebase/storage";
 import { auth, db, storage } from "@/lib/firebase";
 
-type Channel = { id: string; name: string; description: string; ownerUid: string; ownerName: string; createdAt?: { seconds: number } };
+type Channel = { id: string; name: string; description: string; ownerUid: string; ownerName: string; ownerPhotoURL?: string; createdAt?: { seconds: number } };
 type Work = { id: string; title: string; description: string; category: "anime" | "movie" | "book" | "music"; channelId: string; channelName: string; ownerUid: string; ownerName: string; fileUrl?: string; fileType?: string; youtubeId?: string; createdAt?: { seconds: number } };
 
 const categories = [{ id: "all", label: "전체" }, { id: "anime", label: "✨ 창작 애니" }, { id: "movie", label: "🎬 창작 영화" }, { id: "book", label: "📚 PDF 도서" }, { id: "music", label: "🎵 음악" }];
@@ -160,14 +160,14 @@ export function HoonverseApp() {
     try {
       await addDoc(collection(db, "channels"), {
         name: channelName.trim(), description: channelDescription.trim(),
-        ownerUid: user.uid, ownerName: user.displayName || "크리에이터",
+        ownerUid: user.uid, ownerName: user.displayName || "크리에이터", ownerPhotoURL: user.photoURL || "",
         createdAt: serverTimestamp()
       });
       setChannelName(""); setChannelDescription("");
       const snap = await getDocs(query(collection(db, "channels"), orderBy("createdAt", "desc"), limit(60)));
       setChannels(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Channel));
       setNotice("크리에이터 채널이 개설되었습니다.");
-    } catch { setNotice("채널을 만들지 못했습니다. Firestore 규칙과 로그인을 확인해 주세요."); }
+    } catch (error) { const code = (error as { code?: string }).code ?? "unknown"; setNotice(`채널 개설에 실패했습니다 (${code}). Firestore 데이터베이스와 보안 규칙 배포 상태를 확인해 주세요.`); }
     finally { setBusy(false); }
   }
 
@@ -325,8 +325,8 @@ export function HoonverseApp() {
           <div className="hv-orbit"><div>H<span>+</span></div><i>✦</i></div>
         </section>}
         {tab === "channels" && <section className="hv-section"><div className="hv-heading"><div><span className="hv-eyebrow">CREATOR CHANNELS</span><h1>크리에이터 채널</h1><p>좋아하는 창작자의 세계를 만나보세요.</p></div></div>
-          {user && <form className="hv-form hv-channel-form" onSubmit={createChannel}><h2>＋ 내 채널 개설</h2><input value={channelName} onChange={(e) => setChannelName(e.target.value)} required maxLength={40} placeholder="채널 이름"/><textarea value={channelDescription} onChange={(e) => setChannelDescription(e.target.value)} required maxLength={300} placeholder="채널 소개"/><button className="hv-button hv-primary" disabled={busy}>채널 개설</button></form>}
-          <div className="hv-channel-grid">{channels.map((channel) => <article className="hv-channel" key={channel.id}><span className="hv-channel-icon">✦</span><h3>{channel.name}</h3><p>{channel.description}</p><small>{channel.ownerName}</small>{user && channel.ownerUid !== user.uid && <button className={`hv-button ${followingIds.includes(channel.ownerUid) ? "" : "hv-primary"}`} onClick={() => toggleFollow(channel)}>{followingIds.includes(channel.ownerUid) ? "팔로우 중 · 취소" : "＋ 팔로우"}</button>}{channel.ownerUid === user?.uid && <small className="hv-own-label">내 채널</small>}</article>)}</div>
+          {user ? <form className="hv-form hv-channel-form" onSubmit={createChannel}><h2>＋ 내 채널 개설</h2><input value={channelName} onChange={(e) => setChannelName(e.target.value)} required maxLength={40} placeholder="채널 이름"/><textarea value={channelDescription} onChange={(e) => setChannelDescription(e.target.value)} required maxLength={300} placeholder="채널 소개"/><button className="hv-button hv-primary" disabled={busy || !channelName.trim() || !channelDescription.trim()}>{busy ? "개설 중..." : "채널 개설"}</button></form> : <button className="hv-button hv-primary" onClick={() => { setMode("login"); setShowAuth(true); }}>로그인 후 채널 개설하기</button>}
+          <div className="hv-channel-grid">{channels.map((channel) => <article className="hv-channel" key={channel.id}><div className="hv-channel-owner">{channel.ownerPhotoURL ? <img className="hv-avatar hv-avatar-small" src={channel.ownerPhotoURL} alt="" /> : <span className="hv-avatar hv-avatar-small hv-avatar-fallback">{(channel.ownerName || "H").slice(0,1).toUpperCase()}</span>}<small>{channel.ownerName}</small></div><h3>{channel.name}</h3><p>{channel.description}</p><small>{channel.ownerName}</small>{user && channel.ownerUid !== user.uid && <button className={`hv-button ${followingIds.includes(channel.ownerUid) ? "" : "hv-primary"}`} onClick={() => toggleFollow(channel)}>{followingIds.includes(channel.ownerUid) ? "팔로우 중 · 취소" : "＋ 팔로우"}</button>}{channel.ownerUid === user?.uid && <small className="hv-own-label">내 채널</small>}</article>)}</div>
         </section>}
         {tab === "upload" && <section className="hv-section"><div className="hv-heading"><span className="hv-eyebrow">CREATOR STUDIO</span><h1>작품 업로드</h1><p>본인 채널에 창작 작품을 게시하세요.</p></div>
           {!user ? <button className="hv-button hv-primary" onClick={() => { setMode("login"); setShowAuth(true); }}>로그인 후 업로드하기</button> : ownChannels.length === 0 ? <div className="hv-form"><p>작품을 올리기 전에 크리에이터 채널을 먼저 개설해 주세요.</p><button className="hv-button hv-primary" onClick={() => setTab("channels")}>채널 개설하기</button></div> :
@@ -352,7 +352,7 @@ export function HoonverseApp() {
       <nav className="hv-bottom-nav"><button className={tab === "home" ? "active" : ""} onClick={() => { setTab("home"); setSelected(null); }}>🏠<small>홈</small></button><button className={tab === "channels" ? "active" : ""} onClick={() => { setTab("channels"); setSelected(null); }}>📺<small>채널</small></button><button className="hv-add" onClick={() => { setTab("upload"); setSelected(null); }}>＋</button><button className={tab === "music" ? "active" : ""} onClick={() => { setTab("music"); setCategory("music"); setSelected(null); }}>🎵<small>뮤직온</small></button><button className={tab === "my" ? "active" : ""} onClick={() => { setTab("my"); setSelected(null); }}>👤<small>MY</small></button></nav>
 
       {showAuth && <div className="hv-modal-backdrop" onClick={() => setShowAuth(false)}><section className="hv-modal" onClick={(e) => e.stopPropagation()}><button className="hv-close" onClick={() => setShowAuth(false)}>×</button><span className="hv-eyebrow">WELCOME TO HOONVERSE</span><h2>{mode === "signup" ? "회원가입" : "로그인"}</h2><form onSubmit={submitAuth}>{mode === "signup" && <input value={authName} onChange={(e) => setAuthName(e.target.value)} placeholder="닉네임" maxLength={20} required/>}<input type="email" value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} placeholder="이메일" required/><input type="password" value={authPassword} onChange={(e) => setAuthPassword(e.target.value)} placeholder="비밀번호 (6자 이상)" minLength={6} required/><button className="hv-button hv-primary" disabled={busy}>{busy ? "처리 중..." : mode === "signup" ? "가입하기" : "로그인"}</button></form>{mode === "login" && <button className="hv-text-link" type="button" onClick={resetPassword} disabled={busy}>비밀번호를 잊어버렸나요?</button>}<p>{mode === "signup" ? "이미 계정이 있나요?" : "처음 방문하셨나요?"} <button onClick={() => setMode(mode === "signup" ? "login" : "signup")}>{mode === "signup" ? "로그인" : "회원가입"}</button></p></section></div>}
-      <footer className="hv-footer"><span>훈버스 HOONVERSE · HOON 카툰 스튜디오</span><nav className="hv-footer-links"><a href="/terms/">서비스 이용약관</a><a href="/privacy/">개인정보 처리방침</a><a href="mailto:">관리자 문의(연락처 준비 중)</a></nav><small>개인정보 보호책임자: 운영자 지정 및 연락처 등록 예정</small></footer>
+      <footer className="hv-footer"><span>훈버스 HOONVERSE · HOON 카툰 스튜디오</span><nav className="hv-footer-links"><a href="/terms/">서비스 이용약관</a><a href="/privacy/">개인정보 처리방침</a><span>관리자 문의: 연락처 준비 중</span></nav><small>개인정보 보호책임자: 운영자 지정 및 연락처 등록 예정</small></footer>
     </main>
   );
 }
