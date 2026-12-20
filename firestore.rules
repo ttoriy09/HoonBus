@@ -17,8 +17,9 @@ service cloud.firestore {
         && request.resource.data.name.size() <= 40
         && request.resource.data.description is string
         && request.resource.data.description.size() <= 300;
-      allow update, delete: if signedIn() && resource.data.ownerUid == request.auth.uid
+      allow update: if signedIn() && resource.data.ownerUid == request.auth.uid
         && request.resource.data.ownerUid == resource.data.ownerUid;
+      allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
     }
 
     match /works/{workId} {
@@ -34,13 +35,25 @@ service cloud.firestore {
         && request.resource.data.description.size() <= 500
         && request.resource.data.category in ['anime', 'movie', 'book', 'music']
         && request.resource.data.published == true;
-      allow update, delete: if signedIn()
-        && resource.data.ownerUid == request.auth.uid
+      allow update: if signedIn() && resource.data.ownerUid == request.auth.uid
         && request.resource.data.ownerUid == resource.data.ownerUid;
+      allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
     }
 
     match /users/{userId} {
-      allow read, write: if signedIn() && request.auth.uid == userId;
+      allow read, create, update, delete: if signedIn() && request.auth.uid == userId;
+    }
+
+    match /follows/{followId} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.followerUid == request.auth.uid
+        && request.resource.data.followingUid is string
+        && request.resource.data.followingUid != request.auth.uid;
+      allow delete: if signedIn()
+        && (resource.data.followerUid == request.auth.uid
+          || resource.data.followingUid == request.auth.uid);
+      allow update: if false;
     }
 
     match /{document=**} {
