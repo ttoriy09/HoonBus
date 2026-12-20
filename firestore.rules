@@ -31,7 +31,7 @@ service cloud.firestore {
         && request.resource.data.name.size() <= 40
         && request.resource.data.description is string
         && request.resource.data.description.size() <= 300;
-      allow update: if ((signedIn() && resource.data.ownerUid == request.auth.uid) || isModerator() || (signedIn() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['viewsCount']) && request.resource.data.viewsCount == resource.data.get('viewsCount', 0) + 1))
+      allow update: if ((signedIn() && resource.data.ownerUid == request.auth.uid) || isModerator())
         && request.resource.data.ownerUid == resource.data.ownerUid;
       allow delete: if (signedIn() && resource.data.ownerUid == request.auth.uid) || isModerator();
     }
@@ -52,7 +52,7 @@ service cloud.firestore {
         && request.resource.data.description.size() <= 500
         && request.resource.data.category in ['anime', 'movie', 'book', 'music']
         && request.resource.data.aiUsed is bool;
-      allow update: if ((signedIn() && resource.data.ownerUid == request.auth.uid) || isModerator())
+      allow update: if ((signedIn() && resource.data.ownerUid == request.auth.uid) || isModerator() || (signedIn() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['viewsCount']) && request.resource.data.viewsCount == resource.data.get('viewsCount', 0) + 1))
         && request.resource.data.ownerUid == resource.data.ownerUid
         && ((isModerator() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'description', 'updatedAt', 'moderationStatus', 'moderationNote', 'published', 'visibility', 'reviewedAt', 'reviewedBy'])) || (!isModerator() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'description', 'updatedAt', 'visibility', 'published']) && request.resource.data.visibility in ['public', 'unlisted', 'private'] && request.resource.data.published == (request.resource.data.visibility != 'private' && resource.data.moderationStatus == 'approved')) || (signedIn() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['viewsCount']) && request.resource.data.viewsCount == resource.data.get('viewsCount', 0) + 1))
         && request.resource.data.title is string
