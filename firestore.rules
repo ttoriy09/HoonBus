@@ -101,7 +101,7 @@ service cloud.firestore {
         && request.resource.data.workId is string
         && request.resource.data.kind in ['like','dislike'];
       allow delete: if signedIn() && resource.data.userUid == request.auth.uid;
-      allow update: if false;
+      allow update: if signedIn() && resource.data.userUid == request.auth.uid && request.resource.data.userUid == request.auth.uid && request.resource.data.kind in ['like','dislike'];
     }
 
     match /shortReactions/{reactionId} {
@@ -111,7 +111,7 @@ service cloud.firestore {
         && request.resource.data.shortId is string
         && request.resource.data.kind in ['like','dislike'];
       allow delete: if signedIn() && resource.data.userUid == request.auth.uid;
-      allow update: if false;
+      allow update: if signedIn() && resource.data.userUid == request.auth.uid && request.resource.data.userUid == request.auth.uid && request.resource.data.kind in ['like','dislike'];
     }
 
     match /communityReactions/{reactionId} {
@@ -121,7 +121,7 @@ service cloud.firestore {
         && request.resource.data.postId is string
         && request.resource.data.kind in ['like','dislike'];
       allow delete: if signedIn() && resource.data.userUid == request.auth.uid;
-      allow update: if false;
+      allow update: if signedIn() && resource.data.userUid == request.auth.uid && request.resource.data.userUid == request.auth.uid && request.resource.data.kind in ['like','dislike'];
     }
 
     match /commentReactions/{reactionId} {
@@ -131,7 +131,7 @@ service cloud.firestore {
         && request.resource.data.commentId is string
         && request.resource.data.kind in ['like','dislike'];
       allow delete: if signedIn() && resource.data.userUid == request.auth.uid;
-      allow update: if false;
+      allow update: if signedIn() && resource.data.userUid == request.auth.uid && request.resource.data.userUid == request.auth.uid && request.resource.data.kind in ['like','dislike'];
     }
 
     match /contentComments/{commentId} {
