@@ -705,7 +705,7 @@ export function HoonverseApp() {
   async function toggleCommunityReaction(postId:string,kind:"like"|"dislike") {
     if(!user||!db){setShowAuth(true);setMode("login");return;}
     const reactionRef=doc(db,"communityReactions",postId+"_"+user.uid);
-    try { const snap=await getDoc(reactionRef); if(snap.exists()&&snap.data().kind===kind) { await deleteDoc(reactionRef); setMyReactions(v=>{const n={...v};delete n["community_"+postId];return n;}); } else { await setDoc(reactionRef,{postId,userUid:user.uid,kind,updatedAt:serverTimestamp()}); setMyReactions(v=>({...v,["community_"+postId]:kind})); } }
+    try { const snap=await getDoc(reactionRef); if(snap.exists()&&snap.data().kind===kind) { await deleteDoc(reactionRef); setMyReactions(v=>{const n={...v};delete n["community_"+postId];return n;}); } else { await setDoc(reactionRef,{postId,userUid:user.uid,kind,updatedAt:serverTimestamp()}); setMyReactions(v=>({...v,["community_"+postId]:kind})); const post=channelPosts.find(x=>x.id===postId); if(post) await sendNotification(post.ownerUid,"커뮤니티 반응",(user.displayName||"사용자")+"님이 게시글에 반응했습니다.","reaction","?channel="+post.channelId); } }
     catch { setNotice("커뮤니티 반응을 저장하지 못했습니다."); }
   }
 
@@ -909,7 +909,7 @@ export function HoonverseApp() {
     const value=(shortCommentText[shortId]||"").trim();
     if(!value)return;
     try {
-      const refDoc=await addDoc(collection(db,"contentComments"),{contentType:"short",contentId:shortId,text:value.slice(0,1000),ownerUid:user.uid,ownerName:user.displayName||"사용자",createdAt:serverTimestamp()});
+      const refDoc=await addDoc(collection(db,"contentComments"),{contentType:"short",contentId:shortId,text:value.slice(0,1000),ownerUid:user.uid,ownerName:user.displayName||"사용자",createdAt:serverTimestamp()}); const shortOwner=shorts.find(x=>x.id===shortId)?.ownerUid; if(shortOwner) await sendNotification(shortOwner,"새 숏카 댓글",(user.displayName||"사용자")+"님이 숏카에 댓글을 남겼습니다.","comment","?short="+shortId);
       setShortComments((items)=>({...items,[shortId]:[{id:refDoc.id,text:value,ownerName:user.displayName||"사용자",ownerUid:user.uid},...(items[shortId]||[])]}));
       setShortCommentText((items)=>({...items,[shortId]:""}));
     } catch { setNotice("숏카 댓글을 등록하지 못했습니다."); }
