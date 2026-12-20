@@ -31,6 +31,27 @@ const categories = [{ id: "all", label: "전체" }, { id: "anime", label: "✧ �
 const categoryName: Record<string, string> = { anime: "창작 애니메이션", movie: "창작 영화", book: "PDF 도서", music: "창작 음악" };
 const youtubeId = (value: string) => value.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([\w-]{11})/)?.[1] ?? (/^[\w-]{11}$/.test(value) ? value : "");
 
+async function extractVideoFrames(videoFile: File): Promise<string[]> {
+  const objectUrl = URL.createObjectURL(videoFile);
+  const video = document.createElement("video");
+  video.preload = "metadata"; video.muted = true; video.src = objectUrl;
+  try {
+    await new Promise<void>((resolve, reject) => { video.onloadedmetadata = () => resolve(); video.onerror = () => reject(new Error("video-metadata-failed")); });
+    if (!Number.isFinite(video.duration) || video.duration <= 0 || !video.videoWidth) throw new Error("invalid-video");
+    const canvas = document.createElement("canvas");
+    canvas.width = 640; canvas.height = Math.max(1, Math.round(640 * video.videoHeight / video.videoWidth));
+    const frames: string[] = [];
+    for (const ratio of [0.12, 0.30, 0.50, 0.70, 0.88]) {
+      await new Promise<void>((resolve, reject) => { video.onseeked = () => resolve(); video.onerror = () => reject(new Error("seek-failed")); video.currentTime = Math.min(video.duration - 0.05, Math.max(0, video.duration * ratio)); });
+      const context = canvas.getContext("2d"); if (!context) throw new Error("canvas-unavailable");
+      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      frames.push(canvas.toDataURL("image/jpeg", 0.72).split(",")[1]);
+    }
+    return frames;
+  } finally { URL.revokeObjectURL(objectUrl); video.removeAttribute("src"); video.load(); }
+}
+
+
 export function HoonverseApp() {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
@@ -68,6 +89,8 @@ export function HoonverseApp() {
   const [file, setFile] = useState<File | null>(null);
   const [thumbnailFile, setThumbnailFile] = useState<File | null>(null);
   const [thumbnailPreview, setThumbnailPreview] = useState("");
+  const [thumbnailCandidates, setThumbnailCandidates] = useState<string[]>([]);
+  const [aiReviewResult, setAiReviewResult] = useState("");
   const [remixSourceId, setRemixSourceId] = useState("");
   const [shorts, setShorts] = useState<ShortVideo[]>([]);
   const [shortFile, setShortFile] = useState<File | null>(null);
@@ -381,6 +404,27 @@ export function HoonverseApp() {
     } finally { setBusy(false); }
   }
 
+  async function chooseAiThumbnail() {
+    if (!functions) return setNotice("Firebase Functions 설정을 확인해 주세요.");
+    if (thumbnailCandidates.length < 2) return setNotice("먼저 영상 파일을 선택해 주세요. 대표 장면 후보를 추출합니다.");
+    setBusy(true);
+    try {
+      const choose = httpsCallable(functions, "chooseThumbnailFrame");
+      const response = await choose({ title, frames: thumbnailCandidates });
+      const result = response.data as { index: number; reason?: string };
+      const selectedFrame = thumbnailCandidates[result.index];
+      if (!selectedFrame) throw new Error("invalid-frame-index");
+      const dataUrl = "data:image/jpeg;base64," + selectedFrame;
+      const blob = await (await fetch(dataUrl)).blob();
+      setThumbnailFile(new File([blob], "hoonverse-ai-thumbnail.jpg", { type: "image/jpeg" }));
+      setThumbnailPreview(dataUrl);
+      setNotice("AI가 대표 장면을 선택했습니다. " + (result.reason ?? ""));
+    } catch (error) {
+      const code = (error as { code?: string }).code ?? "unknown";
+      setNotice(code.includes("failed-precondition") ? "AI 대표 장면 기능은 AI API Secret 설정이 필요합니다." : "AI 대표 장면 선택에 실패했습니다. AI 함수 배포와 API 설정을 확인해 주세요.");
+    } finally { setBusy(false); }
+  }
+
   async function publishWork(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!user || !db || !storage) return setNotice("업로드하려면 로그인 및 Firebase 설정이 필요합니다.");
@@ -398,6 +442,22 @@ export function HoonverseApp() {
     if (uploadCategory === "music" && file && !["audio/mpeg", "audio/mp4", "audio/aac", "audio/wav", "audio/ogg", "audio/webm"].includes(file.type)) return setNotice("지원되는 오디오 파일을 선택해 주세요.");
     setBusy(true); setNotice("작품 정보를 저장하고 있습니다.");
     try {
+      let aiModerationStatus = "manual_review";
+      let aiModerationNote = "AI 심사 연결이 확인되지 않아 운영자 확인이 필요합니다.";
+      try {
+        if (!functions) throw new Error("functions-unavailable");
+        const review = httpsCallable(functions, "reviewCreatorUpload");
+        const response = await review({ title, description, category: uploadCategory, frames: thumbnailCandidates.slice(0, 5) });
+        const result = response.data as { decision: string; reason?: string };
+        aiModerationStatus = result.decision === "approve" ? "approved" : result.decision === "reject" ? "rejected" : "manual_review";
+        aiModerationNote = result.reason ?? "AI 사전 점검 결과";
+        setAiReviewResult(aiModerationStatus);
+        if (aiModerationStatus === "rejected") { setNotice("AI 사전 심사에서 게시 보류 판정이 나왔습니다: " + aiModerationNote); return; }
+      } catch {
+        aiModerationStatus = "manual_review";
+        aiModerationNote = "AI 심사 서버 또는 API 키가 연결되지 않아 운영자 확인 대기 상태로 등록됩니다.";
+        setAiReviewResult(aiModerationStatus);
+      }
       let fileUrl = "";
       let storagePath = "";
       let thumbnailURL = "";
@@ -424,14 +484,14 @@ export function HoonverseApp() {
         title: title.trim(), description: description.trim(), category: uploadCategory,
         channelId, channelName: ownChannel.name, ownerUid: user.uid,
         ownerName: user.displayName || "크리에이터", fileUrl, storagePath,
-        fileType: file?.type ?? "", youtubeId: yt, thumbnailURL, remixOfId: remixSourceId || "", visibility: workVisibility, published: workVisibility !== "private", aiUsed,
+        fileType: file?.type ?? "", youtubeId: yt, thumbnailURL, remixOfId: remixSourceId || "", visibility: workVisibility, published: workVisibility !== "private", aiUsed, moderationStatus: aiModerationStatus, moderationNote: aiModerationNote,
         copyrightDeclaration: "creator-confirmed", copyrightReviewStatus: "precheck-pending",
         copyrightReviewNote: "창작자 권리 확인 완료. AI 기반 자동 판정은 별도 심사 엔진 연결 후 제공됩니다.",
         createdAt: serverTimestamp()
       });
       const snap = await getDocs(query(collection(db, "works"), where("published", "==", true), where("visibility", "==", "public"), limit(100)));
       setWorks(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Work));
-      setTitle(""); setDescription(""); setFile(null); setThumbnailFile(null); setThumbnailPreview(""); setYoutube(""); setRightsConfirmed(false); setLegalConfirmed(false); setWorkUploadStep(1); setWorkVisibility("public"); setAiUsed(false); setRemixSourceId("");
+      setTitle(""); setDescription(""); setFile(null); setThumbnailFile(null); setThumbnailPreview(""); setThumbnailCandidates([]); setAiReviewResult(""); setYoutube(""); setRightsConfirmed(false); setLegalConfirmed(false); setWorkUploadStep(1); setWorkVisibility("public"); setAiUsed(false); setRemixSourceId("");
       setNotice("작품이 훈버스에 게시되었습니다."); setTab("home");
     } catch (error) {
       const code = (error as { code?: string }).code ?? "unknown";
@@ -792,10 +852,10 @@ export function HoonverseApp() {
             <label>작품 소개<textarea value={description} onChange={(e) => setDescription(e.target.value)} required maxLength={500}/></label><label className="hv-ai-check"><input type="checkbox" checked={aiUsed} onChange={(e) => setAiUsed(e.target.checked)}/> AI 도구를 활용해 제작한 작품입니다.<small>영상, PDF, 음악 등 제작 과정에 생성형 AI가 사용된 경우 선택해 주세요. 게시물에 AI 표시가 붙습니다.</small></label><label>작품 공개 범위<select value={workVisibility} onChange={(e) => setWorkVisibility(e.target.value as typeof workVisibility)}><option value="public">공개 — 홈과 검색에 표시</option><option value="unlisted">일부 공개 — 홈·검색 목록에서 숨김</option><option value="private">비공개 — 나만 보기</option></select></label><small>일부 공개 및 비공개 작품은 홈과 검색의 공개 라이브러리에서 숨겨집니다.</small>
             <label>등록 방식<select value={sourceType} onChange={(e) => setSourceType(e.target.value as typeof sourceType)}><option value="file">파일 업로드</option><option value="youtube">YouTube 링크</option></select></label>
             {sourceType === "file" ? <>
-              <label>파일 선택<input type="file" accept={uploadCategory === "book" ? "application/pdf" : uploadCategory === "music" ? "audio/*" : "video/mp4,video/webm"} onChange={(e) => setFile(e.target.files?.[0] ?? null)} required/><small>최대 310MB · 초과 파일은 YouTube에 업로드한 뒤 링크로 등록해 주세요. 영상 MP4/WebM · 도서 PDF · 음악 오디오</small></label>
-              <label>작품 썸네일 (선택)<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => { const picked = e.target.files?.[0] ?? null; setThumbnailFile(picked); setThumbnailPreview(picked ? URL.createObjectURL(picked) : ""); }}/><small>JPG, PNG, WebP · 최대 5MB. 미등록 시 기본 대표 이미지가 표시됩니다.</small></label>
+              <label>파일 선택<input type="file" accept={uploadCategory === "book" ? "application/pdf" : uploadCategory === "music" ? "audio/*" : "video/mp4,video/webm"} onChange={async (e) => { const picked = e.target.files?.[0] ?? null; setFile(picked); setThumbnailCandidates([]); setThumbnailPreview(""); setThumbnailFile(null); if (picked && picked.type.startsWith("video/")) { try { const frames = await extractVideoFrames(picked); setThumbnailCandidates(frames); setNotice("AI 대표 장면 후보 " + frames.length + "개를 준비했습니다."); } catch { setNotice("영상 장면을 읽지 못했습니다. MP4 또는 WebM 파일인지 확인해 주세요."); } } }} required/><small>최대 310MB · 초과 파일은 YouTube에 업로드한 뒤 링크로 등록해 주세요. 영상 MP4/WebM · 도서 PDF · 음악 오디오</small></label>
+              <label>작품 썸네일 (직접 업로드 또는 AI 선택)<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => { const picked = e.target.files?.[0] ?? null; setThumbnailFile(picked); setThumbnailPreview(picked ? URL.createObjectURL(picked) : ""); }}/><small>JPG, PNG, WebP · 최대 5MB. 영상 선택 시 AI가 장면 후보를 분석합니다.</small></label>
               {thumbnailPreview && <img className="hv-thumbnail-preview" src={thumbnailPreview} alt="썸네일 미리보기"/>}
-              <button type="button" className="hv-button" disabled={uploadCategory === "book" || uploadCategory === "music"} onClick={() => setNotice("AI 대표 장면 선택은 영상 장면 분석 AI 연결이 필요합니다. 현재는 썸네일을 직접 업로드하거나 기본 대표 이미지를 사용할 수 있습니다.")}>✦ AI 대표 장면 고르기</button>
+              <button type="button" className="hv-button" disabled={uploadCategory === "book" || uploadCategory === "music"} onClick={chooseAiThumbnail}>✦ AI 대표 장면 고르기</button>
             </> : <label>YouTube 주소<input value={youtube} onChange={(e) => setYoutube(e.target.value)} placeholder="https://www.youtube.com/watch?v=..." required/></label>}
             <div className="hv-step-actions"><button type="button" className="hv-button" onClick={() => setWorkUploadStep(1)}>이전</button><button type="button" className="hv-button hv-primary" onClick={() => { if (!channelId || !title.trim() || !description.trim() || (sourceType === "file" && !file) || (sourceType === "youtube" && !youtube.trim())) return setNotice("채널, 제목, 소개 및 파일 또는 YouTube 주소를 확인해 주세요."); setWorkUploadStep(3); }}>다음: 최종 확인</button></div></>}
              {workUploadStep === 3 && <div className="hv-upload-step"><span className="hv-eyebrow">STEP 3 / 3</span><h2>게시 전 최종 확인</h2><dl className="hv-upload-summary"><dt>작품 제목</dt><dd>{title || "미입력"}</dd><dt>작품 유형</dt><dd>{categoryName[uploadCategory]}</dd><dt>게시 채널</dt><dd>{ownChannels.find((item) => item.id === channelId)?.name || "미선택"}</dd><dt>등록 방식</dt><dd>{sourceType === "file" ? file?.name || "파일 미선택" : "YouTube 링크"}</dd><dt>공개 범위</dt><dd>{workVisibility === "public" ? "공개" : workVisibility === "unlisted" ? "일부 공개" : "비공개"}</dd><dt>AI 활용 표시</dt><dd>{aiUsed ? "표시함" : "표시 안 함"}</dd></dl><p className="hv-muted">게시를 누르면 작품 정보와 파일이 저장됩니다. 게시 후에도 신고가 접수되거나 권리 침해가 확인되면 운영 정책에 따라 조치될 수 있습니다.</p><div className="hv-step-actions"><button type="button" className="hv-button" onClick={() => setWorkUploadStep(2)}>수정하기</button><button className="hv-button hv-primary" disabled={busy || !rightsConfirmed || !legalConfirmed}>{busy ? "게시 중..." : "동의 확인 후 작품 게시"}</button></div></div>}
