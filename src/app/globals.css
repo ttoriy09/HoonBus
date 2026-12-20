@@ -24,3 +24,8 @@ body:before{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none;
 @media(max-width:600px){.hv-footer-links{gap:12px}.hv-document-shell{padding:22px 14px 55px}.hv-document{border-radius:19px}.hv-profile-heading{align-items:flex-start}.hv-avatar-large{width:64px;height:64px}}
 
 .hv-channel-owner{display:flex;align-items:center;gap:9px;margin-bottom:12px}.hv-channel-owner small{color:#c9c0e5}
+
+
+/* Refined footer identity and navigation glyphs */
+.hv-footer-contact{display:flex;justify-content:center;align-items:center;gap:10px 22px;flex-wrap:wrap;padding:12px 18px;border:1px solid var(--line);border-radius:16px;background:rgba(255,255,255,.035);font-size:11px;color:#d9d2f4}.hv-footer-contact span{white-space:nowrap}.hv-footer-contact a{color:#8edfff;text-decoration:none}.hv-footer-contact a:hover{text-decoration:underline}.hv-bottom-nav button{font-size:21px;font-weight:700;line-height:1.1;letter-spacing:-.04em}.hv-bottom-nav button small{font-weight:500;letter-spacing:0}.hv-mark{display:grid;place-items:center;font-size:22px}
+@media(max-width:600px){.hv-footer-contact{flex-direction:column;gap:8px;width:100%;font-size:10px}}
