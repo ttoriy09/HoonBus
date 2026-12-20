@@ -39,3 +39,88 @@ body:before{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none;
 .hv-modal .hv-policy-consent span{min-width:0}
 .hv-modal .hv-policy-consent a{color:#8edfff;text-decoration:underline;text-underline-offset:3px}
 .hv-modal .hv-policy-consent a:hover{color:#fff}
+
+
+/* HOONVERSE 2026 creator update: accessible light theme with retained dark mode */
+.hv-shell.theme-light{--bg:#f5f7fb;--fg:#172033;--mut:#64748b;--card:#ffffff;--line:#dce3ef;--inp:#f1f5f9;--cyan:#0284c7;--violet:#6d5ce8;color:var(--fg)}
+body:has(.hv-shell.theme-light){background:#f5f7fb;color:#172033}
+body:has(.hv-shell.theme-light):before{background:radial-gradient(40% 35% at 18% 18%,rgba(99,102,241,.08),transparent 70%),radial-gradient(35% 32% at 82% 28%,rgba(14,165,233,.08),transparent 70%)}
+.theme-light .hv-header{background:rgba(255,255,255,.94);border-color:#dce3ef;box-shadow:0 5px 22px rgba(15,23,42,.05)}
+.theme-light .hv-desktop-nav button,.theme-light .hv-account{color:#526078}
+.theme-light .hv-desktop-nav button:hover{color:#172033}
+.theme-light .hv-button{background:#fff;border-color:#d7dfeb;color:#263247}
+.theme-light .hv-primary{background:linear-gradient(110deg,#4f46e5,#0284c7);color:#fff;border:0}
+.theme-light .hv-notice{background:#fff;color:#172033;border-color:#93c5fd;box-shadow:0 12px 36px rgba(15,23,42,.15)}
+.theme-light .hv-eyebrow{color:#5365c8}
+.theme-light .hv-hero,.theme-light .hv-section{border-color:#e2e8f0}
+.theme-light .hv-hero p,.theme-light .hv-heading p,.theme-light .hv-creator-banner p{color:#64748b}
+.theme-light .hv-orbit{border-color:#a5b4fc;box-shadow:0 0 70px rgba(99,102,241,.1)}
+.theme-light .hv-work-card,.theme-light .hv-channel,.theme-light .hv-form,.theme-light .hv-document,.theme-light .hv-post-card,.theme-light .hv-membership-card{background:#fff;border-color:#e0e6ef;box-shadow:0 8px 24px rgba(15,23,42,.045)}
+.theme-light .hv-work-card small,.theme-light .hv-work-card p,.theme-light .hv-channel p,.theme-light .hv-channel small,.theme-light .hv-form label,.theme-light .hv-document p,.theme-light .hv-document li{color:#526078}
+.theme-light .hv-work-type{color:#087eae}
+.theme-light .hv-form input,.theme-light .hv-form textarea,.theme-light .hv-form select,.theme-light .hv-modal input,.theme-light .hv-filters input{background:#f8fafc;color:#172033;border-color:#d7dfeb}
+.theme-light .hv-form select option,.theme-light .hv-modal select option{background:#fff;color:#172033}
+.theme-light .hv-filters button{background:#fff;color:#334155;border-color:#d7dfeb}
+.theme-light .hv-filters button.active{background:#e0e7ff;color:#3730a3;border-color:#c7d2fe}
+.theme-light .hv-empty{border-color:#cbd5e1;color:#64748b}
+.theme-light .hv-creator-banner{background:linear-gradient(120deg,#eef2ff,#e0f2fe);border-color:#dbeafe;box-shadow:none}
+.theme-light .hv-creator-banner h2 em,.theme-light .hv-hero h1 em{background:linear-gradient(90deg,#4f46e5,#0284c7);background-clip:text;color:transparent}
+.theme-light .hv-channel-cover{color:#fff}
+.theme-light .hv-channel-tabs{border-color:#dbe3ef}
+.theme-light .hv-channel-tabs button{color:#64748b}
+.theme-light .hv-channel-tabs button.active{color:#4338ca;border-color:#6366f1}
+.theme-light .hv-channel-content h2,.theme-light .hv-channel-content h3{color:#172033}
+.theme-light .hv-muted{color:#64748b}
+.theme-light .hv-post-card p,.theme-light .hv-post-card small{color:#526078}
+.theme-light .hv-membership-card strong{color:#172033}
+.theme-light .hv-bottom-nav{background:rgba(255,255,255,.96);border-color:#dce3ef;box-shadow:0 10px 32px rgba(15,23,42,.13)}
+.theme-light .hv-bottom-nav button{color:#64748b}
+.theme-light .hv-bottom-nav button.active{color:#4338ca}
+.theme-light .hv-bottom-nav .hv-add{background:linear-gradient(120deg,#4f46e5,#0284c7);color:#fff}
+.theme-light .hv-footer{border-color:#e2e8f0;color:#64748b}
+.theme-light .hv-footer-contact{background:#fff;color:#526078;border-color:#dce3ef}
+.theme-light .hv-footer a,.theme-light .hv-document-back{color:#2563eb}
+.theme-light .hv-modal{background:#fff;color:#172033;border-color:#dce3ef}
+.theme-light .hv-modal p{color:#64748b}
+.theme-light .hv-modal .hv-policy-consent{background:#eff6ff;color:#334155;border-color:#bfdbfe}
+.theme-light .hv-modal .hv-policy-consent a{color:#1d4ed8}
+.theme-light .hv-channel-banner{background-color:#e0e7ff}
+.theme-light .hv-channel-banner .hv-avatar-large{border-color:#fff}
+.theme-light .hv-channel-image-tools label{color:#526078}
+.theme-light .hv-rights-check{background:#eff6ff;border-color:#bfdbfe;color:#334155}
+.theme-light .hv-copyright-notice{background:#f5f3ff;border-color:#ddd6fe;color:#4c1d95}
+.theme-light .hv-copyright-notice b,.theme-light .hv-copyright-notice p{color:#5b21b6}
+.theme-light .hv-danger{color:#b91c1c;background:#fef2f2;border-color:#fecaca}
+.hv-ai-check{display:flex!important;flex-direction:row!important;align-items:flex-start;gap:11px!important;padding:14px;border:1px solid #a5b4fc;border-radius:14px;background:rgba(99,102,241,.07);line-height:1.6}
+.hv-ai-check input{flex:none;margin-top:3px;accent-color:#6366f1}
+.hv-ai-check small{display:block;color:var(--mut)!important}
+.hv-ai-badge{display:inline-flex;align-items:center;width:max-content;padding:4px 9px;border-radius:999px;background:#e0e7ff;color:#4338ca;font-size:10px;font-weight:800}
+.theme-dark .hv-ai-badge{background:#312e81;color:#c7d2fe}
+.hv-channel-page{padding:24px 0 55px}
+.hv-channel-cover{min-height:210px;margin:18px 0;padding:28px;display:flex;align-items:center;gap:20px;flex-wrap:wrap;border-radius:22px;color:#fff;background:linear-gradient(120deg,#3730a3,#0369a1 60%,#7c3aed);background-size:cover;background-position:center}
+.hv-channel-cover h1{font-size:clamp(26px,4vw,38px);margin:5px 0}
+.hv-channel-cover p{max-width:560px;margin:5px 0 9px;line-height:1.7;font-size:13px}
+.hv-channel-cover>div{flex:1;min-width:170px}
+.hv-channel-cover .hv-avatar{border:2px solid rgba(255,255,255,.8)}
+.hv-channel-tabs{display:flex;gap:8px;overflow-x:auto;border-bottom:1px solid var(--line);margin:10px 0 24px}
+.hv-channel-tabs button{border:0;border-bottom:3px solid transparent;background:none;padding:13px 16px;color:var(--mut);font-size:13px;white-space:nowrap}
+.hv-channel-tabs button.active{color:#6366f1;border-color:#6366f1;font-weight:800}
+.hv-channel-content{padding:10px 0 30px}
+.hv-channel-content h2{font-size:22px;margin:10px 0 18px}
+.hv-post-form{max-width:100%}
+.hv-post-card{padding:18px 20px;margin:14px 0;border:1px solid var(--line);border-radius:17px;background:var(--card)}
+.hv-post-card p{white-space:pre-wrap;line-height:1.8;color:var(--fg)}
+.hv-post-card small{display:block;margin-top:10px;color:var(--mut);font-size:11px}
+.hv-post-card a{color:#2563eb;font-weight:700}
+.theme-dark .hv-post-card a{color:#7dd3fc}
+.hv-membership-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.hv-membership-card{padding:22px;border:1px solid var(--line);border-radius:18px;background:var(--card)}
+.hv-membership-card h3{font-size:20px;margin:12px 0}
+.hv-membership-card strong{display:block;font-size:24px;margin:12px 0}
+.hv-membership-card strong small{font-size:12px;color:var(--mut)}
+.hv-membership-card p{color:var(--mut);line-height:1.7;font-size:13px}
+.hv-tier-editor{padding:15px;border:1px solid var(--line);border-radius:15px;display:grid;gap:12px}
+.hv-channel-open{margin-top:12px}
+.theme-dark .hv-channel-cover{background-image:linear-gradient(120deg,#312e81,#164e63 60%,#581c87)}
+.theme-dark .hv-ai-check{background:rgba(99,102,241,.13);border-color:#6366f1}
+@media(max-width:700px){.hv-channel-cover{padding:20px;gap:13px}.hv-channel-cover .hv-avatar{width:58px;height:58px}.hv-channel-cover>button{width:100%}.hv-channel-tabs button{padding:12px 10px;font-size:12px}.hv-tier-editor{grid-template-columns:1fr}}
