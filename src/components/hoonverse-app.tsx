@@ -4,14 +4,16 @@ import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import {
   createUserWithEmailAndPassword,
-  sendPasswordResetEmail,
   onAuthStateChanged,
   signInWithEmailAndPassword,
   signOut,
   updateProfile,
   EmailAuthProvider,
   reauthenticateWithCredential,
-  deleteUser
+  deleteUser,
+  multiFactor,
+  TotpMultiFactorGenerator,
+  getMultiFactorResolver
 } from "firebase/auth";
 import type { User } from "firebase/auth";
 import {
@@ -62,6 +64,10 @@ export function HoonverseApp() {
   const [profilePhotoFile, setProfilePhotoFile] = useState<File | null>(null);
   const [followingIds, setFollowingIds] = useState<string[]>([]);
   const [deletePassword, setDeletePassword] = useState("");
+  const [mfaResolver, setMfaResolver] = useState<unknown>(null);
+  const [mfaCode, setMfaCode] = useState("");
+  const [totpSecret, setTotpSecret] = useState<unknown>(null);
+  const [totpCode, setTotpCode] = useState("");
 
   useEffect(() => {
     if (!auth) { setAuthReady(true); return; }
@@ -144,22 +150,7 @@ export function HoonverseApp() {
     } finally { setBusy(false); }
   }
 
-  async function resetPassword() {
-    if (!auth) return setNotice("Firebase Authentication 설정이 필요합니다.");
-    const email = authEmail.trim();
-    if (!email) return setNotice("비밀번호 재설정 링크를 받을 이메일을 먼저 입력해 주세요.");
-    setBusy(true);
-    try {
-      await sendPasswordResetEmail(auth, email);
-      setNotice("비밀번호 재설정 이메일을 보냈습니다. 받은편지함과 스팸함을 확인해 주세요.");
-    } catch (error) {
-      const code = (error as { code?: string }).code ?? "";
-      setNotice(code === "auth/invalid-email" ? "이메일 주소 형식을 확인해 주세요."
-        : code === "auth/user-not-found" ? "해당 이메일로 가입된 계정을 찾을 수 없습니다."
-        : code === "auth/unauthorized-domain" ? "Firebase Authentication의 승인된 도메인에 현재 사이트를 추가해 주세요."
-        : "재설정 이메일을 보내지 못했습니다. 잠시 후 다시 시도해 주세요.");
-    } finally { setBusy(false); }
-  }
+
 
   async function createChannel(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
