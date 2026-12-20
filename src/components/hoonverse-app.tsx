@@ -36,7 +36,7 @@ export function HoonverseApp() {
   const [authReady, setAuthReady] = useState(false);
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [showAuth, setShowAuth] = useState(false);
-  const [tab, setTab] = useState<"home" | "channels" | "music" | "my" | "upload" | "announcements" | "shorts" | "qna">("home");
+  const [tab, setTab] = useState<"home" | "channels" | "music" | "my" | "upload" | "announcements" | "shorts" | "qna" | "support">("home");
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [selectedChannelId, setSelectedChannelId] = useState<string | null>(null);
   const [channelSection, setChannelSection] = useState<"works" | "community" | "membership" | "settings">("works");
@@ -57,6 +57,11 @@ export function HoonverseApp() {
   const [channelVisibility, setChannelVisibility] = useState<"public" | "unlisted" | "private">("public");
   const [workVisibility, setWorkVisibility] = useState<"public" | "unlisted" | "private">("public");
   const [rightsConfirmed, setRightsConfirmed] = useState(false);
+  const [legalConfirmed, setLegalConfirmed] = useState(false);
+  const [workUploadStep, setWorkUploadStep] = useState(1);
+  const [shortUploadStep, setShortUploadStep] = useState(1);
+  const [shortRightsConfirmed, setShortRightsConfirmed] = useState(false);
+  const [shortLegalConfirmed, setShortLegalConfirmed] = useState(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [uploadCategory, setUploadCategory] = useState<"anime" | "movie" | "book" | "music">("anime");
@@ -380,7 +385,7 @@ export function HoonverseApp() {
     event.preventDefault();
     if (!user || !db || !storage) return setNotice("업로드하려면 로그인 및 Firebase 설정이 필요합니다.");
     if (!channelId) return setNotice("작품을 게시할 내 채널을 선택해 주세요.");
-    if (!rightsConfirmed) return setNotice("저작권 및 이용 권한 확인 항목에 동의해 주세요.");
+    if (!rightsConfirmed || !legalConfirmed) return setNotice("저작권 및 법률 준수 동의 항목을 모두 확인해 주세요.");
     const ownChannel = channels.find((channel) => channel.id === channelId && channel.ownerUid === user.uid);
     if (!ownChannel) return setNotice("본인이 소유한 채널만 선택할 수 있습니다.");
     const yt = sourceType === "youtube" ? youtubeId(youtube.trim()) : "";
@@ -426,9 +431,17 @@ export function HoonverseApp() {
       });
       const snap = await getDocs(query(collection(db, "works"), where("published", "==", true), where("visibility", "==", "public"), limit(100)));
       setWorks(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Work));
-      setTitle(""); setDescription(""); setFile(null); setThumbnailFile(null); setThumbnailPreview(""); setYoutube(""); setRightsConfirmed(false); setWorkVisibility("public"); setAiUsed(false); setRemixSourceId("");
+      setTitle(""); setDescription(""); setFile(null); setThumbnailFile(null); setThumbnailPreview(""); setYoutube(""); setRightsConfirmed(false); setLegalConfirmed(false); setWorkUploadStep(1); setWorkVisibility("public"); setAiUsed(false); setRemixSourceId("");
       setNotice("작품이 훈버스에 게시되었습니다."); setTab("home");
-    } catch { setNotice("업로드 또는 저장에 실패했습니다. Storage 권한과 Firebase 설정을 확인해 주세요."); }
+    } catch (error) {
+      const code = (error as { code?: string }).code ?? "unknown";
+      const detail = code === "storage/unauthorized" ? "Storage 규칙에서 업로드가 거부되었습니다. 로그인 UID와 배포된 Storage 규칙을 확인해 주세요."
+        : code === "storage/bucket-not-found" || code === "storage/project-not-found" ? "Firebase Storage 버킷이 아직 생성되지 않았습니다. Firebase Console에서 Storage를 초기화해야 합니다."
+        : code === "storage/unknown" || code === "storage/retry-limit-exceeded" ? "Storage 연결 또는 네트워크 오류입니다. 버킷 주소와 네트워크 상태를 확인해 주세요."
+        : code === "permission-denied" ? "작품 정보 저장이 Firestore 보안 규칙에 의해 거부되었습니다."
+        : `업로드 또는 저장에 실패했습니다 (${code}). Firebase Storage 버킷, 규칙 배포, 파일 경로를 확인해 주세요.`;
+      setNotice(detail);
+    }
     finally { setBusy(false); }
   }
 
@@ -536,10 +549,14 @@ export function HoonverseApp() {
 
   async function reportContent(contentType: "work"|"comment"|"community"|"short", contentId: string) {
     if (!user || !db) { setShowAuth(true); setMode("login"); return; }
-    const reason = window.prompt("신고 사유를 간단히 입력해 주세요. (예: 저작권 침해, 괴롭힘, 스팸)");
+    const categoryChoice = window.prompt("신고 유형을 선택해 주세요.\n1. 저작권 침해\n2. 유해 콘텐츠\n3. 괴롭힘·혐오\n4. 스팸·사기\n5. 기타");
+    if (!categoryChoice?.trim()) return;
+    const categoryMap: Record<string,string> = { "1":"copyright", "2":"harmful", "3":"harassment", "4":"spam", "5":"other" };
+    const reasonCategory = categoryMap[categoryChoice.trim()] ?? "other";
+    const reason = window.prompt("신고 내용을 구체적으로 적어 주세요. (최대 500자)");
     if (!reason?.trim()) return;
     try {
-      await addDoc(collection(db, "contentReports"), { contentType, contentId, reason: reason.trim().slice(0,500), reporterUid: user.uid, status: "pending", createdAt: serverTimestamp() });
+      await addDoc(collection(db, "contentReports"), { contentType, contentId, reasonCategory, reason: reason.trim().slice(0,500), reporterUid: user.uid, status: "pending", createdAt: serverTimestamp() });
       setNotice("신고가 접수되었습니다. 운영팀 검토 후 필요한 조치를 진행합니다.");
     } catch { setNotice("신고 접수에 실패했습니다. 로그인 상태와 Firestore 설정을 확인해 주세요."); }
   }
@@ -566,6 +583,7 @@ export function HoonverseApp() {
   async function publishShort(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!user || !db || !storage) { setShowAuth(true); setMode("login"); return; }
+    if (!shortRightsConfirmed || !shortLegalConfirmed) return setNotice("숏카 저작권 및 법률 준수 동의 항목을 모두 확인해 주세요.");
     if (!shortFile || !shortTitle.trim()) return setNotice("숏카 영상 파일과 제목을 입력해 주세요.");
     if (shortFile.size > 310 * 1024 * 1024) return setNotice("숏카 영상은 최대 310MB입니다. 초과하면 YouTube 링크로 연결해 주세요.");
     if (!["video/mp4","video/webm"].includes(shortFile.type)) return setNotice("숏카는 MP4 또는 WebM 영상만 등록할 수 있습니다.");
@@ -588,7 +606,7 @@ export function HoonverseApp() {
       const payload = { title:shortTitle.trim().slice(0,80), caption:shortCaption.trim().slice(0,500), videoURL, storagePath, ownerUid:user.uid, ownerName:user.displayName || "크리에이터", channelId:ownChannel.id, channelName:ownChannel.name, musicTitle:shortMusicTitle.trim().slice(0,100), musicURL, remixOfId:shortRemixSourceId, createdAt:serverTimestamp() };
       await setDoc(shortRef,payload);
       setShorts((items)=>[{id:shortRef.id,...payload,createdAt:undefined},...items]);
-      setShortFile(null);setShortMusicFile(null);setShortTitle("");setShortCaption("");setShortMusicTitle("");setShortRemixSourceId("");
+      setShortFile(null);setShortMusicFile(null);setShortTitle("");setShortCaption("");setShortMusicTitle("");setShortRemixSourceId("");setShortRightsConfirmed(false);setShortLegalConfirmed(false);setShortUploadStep(1);
       setNotice("숏카 영상이 등록되었습니다.");
     } catch(error) { const code=(error as {code?:string}).code ?? "unknown"; setNotice(`숏카 업로드 실패 (${code}). Storage 초기화와 보안 규칙을 확인해 주세요.`); }
     finally { setBusy(false); }
@@ -726,7 +744,7 @@ export function HoonverseApp() {
     <main className={`hv-shell ${theme === "light" ? "theme-light" : "theme-dark"}`}>
       <header className="hv-header">
         <button className="hv-brand" onClick={() => { setTab("home"); setSelected(null); setSelectedChannelId(null); window.history.replaceState({}, "", window.location.pathname); }}><span className="hv-mark">✦</span><span>훈버스 <b>HOONVERSE</b></span></button>
-        <nav className="hv-desktop-nav"><button onClick={() => { setSelectedChannelId(null); setSelected(null); window.history.replaceState({}, "", window.location.pathname); setTab("home"); }}>홈</button><button onClick={() => { setSelectedChannelId(null); setSelected(null); window.history.replaceState({}, "", window.location.pathname); setTab("channels"); }}>채널</button><button onClick={() => { setSelectedChannelId(null); setSelected(null); window.history.replaceState({}, "", window.location.pathname); setTab("music"); }}>뮤직온</button><button onClick={() => { setSelectedChannelId(null); setSelected(null); window.history.replaceState({}, "", window.location.pathname); setTab("shorts"); }}>숏카</button><button onClick={() => { setSelectedChannelId(null); setSelected(null); window.history.replaceState({}, "", window.location.pathname); setTab("qna"); }}>Q&A</button><button onClick={() => { setSelectedChannelId(null); setSelected(null); window.history.replaceState({}, "", window.location.pathname); setTab("upload"); }}>업로드</button></nav>
+        <nav className="hv-desktop-nav"><button onClick={() => { setSelectedChannelId(null); setSelected(null); window.history.replaceState({}, "", window.location.pathname); setTab("home"); }}>홈</button><button onClick={() => { setSelectedChannelId(null); setSelected(null); window.history.replaceState({}, "", window.location.pathname); setTab("channels"); }}>채널</button><button onClick={() => { setSelectedChannelId(null); setSelected(null); window.history.replaceState({}, "", window.location.pathname); setTab("music"); }}>뮤직온</button><button onClick={() => { setSelectedChannelId(null); setSelected(null); window.history.replaceState({}, "", window.location.pathname); setTab("shorts"); }}>숏카</button><button onClick={() => { setSelectedChannelId(null); setSelected(null); window.history.replaceState({}, "", window.location.pathname); setTab("qna"); }}>Q&A</button><button onClick={() => { setSelectedChannelId(null); setSelected(null); window.history.replaceState({}, "", window.location.pathname); setTab("support"); }}>고객센터</button><button onClick={() => { setSelectedChannelId(null); setSelected(null); window.history.replaceState({}, "", window.location.pathname); setTab("upload"); }}>업로드</button></nav>
         <div className="hv-account"><button className="hv-button hv-theme-toggle" onClick={() => setTheme(theme === "light" ? "dark" : "light")} aria-label="테마 전환">{theme === "light" ? "다크 모드" : "라이트 모드"}</button>{user ? <><span className="hv-account-identity">{user.photoURL ? <img className="hv-avatar hv-avatar-small" src={user.photoURL} alt="" /> : <span className="hv-avatar hv-avatar-small hv-avatar-fallback">{(user.displayName || user.email || "H").slice(0,1).toUpperCase()}</span>}{user.displayName || user.email}</span><button className="hv-button" onClick={() => auth && signOut(auth)}>로그아웃</button></> : <button className="hv-button hv-primary" onClick={() => { setMode("login"); setShowAuth(true); }}>로그인 / 가입</button>}</div>
       </header>
 
@@ -786,7 +804,8 @@ export function HoonverseApp() {
           <div className="hv-work-grid">{filteredWorks.map((work) => <button className="hv-work-card" key={work.id} onClick={() => setSelected(work)}>{work.thumbnailURL ? <img className="hv-work-card-image" src={work.thumbnailURL} alt=""/> : <span className={`hv-art ${work.category}`}>{work.category === "music" ? "♫" : work.category === "book" ? "▤" : work.category === "movie" ? "▣" : "✧"}</span>}<span className="hv-work-type">{categoryName[work.category]}</span>{work.aiUsed && <span className="hv-ai-badge">AI 활용</span>}<b>{work.title}</b><small>{work.channelName} · {work.ownerName}</small><p>{work.description}</p></button>)}</div>
           {filteredWorks.length === 0 && <div className="hv-empty">{authReady ? "아직 공개된 작품이 없습니다. 첫 번째 작품을 올려보세요!" : "훈버스를 불러오는 중..."}</div>}
         </section>}
-        {tab === "qna" && <section className="hv-section"><div className="hv-heading"><span className="hv-eyebrow">HELP CENTER</span><h1>자주 묻는 질문</h1><p>훈버스 이용에 필요한 기본 안내입니다.</p></div><div className="hv-faq-list"><details><summary>어떤 작품을 업로드할 수 있나요?</summary><p>창작 애니메이션, 영화, PDF 도서, 오리지널 음악을 등록할 수 있습니다. 업로드 권한을 가진 콘텐츠만 게시해 주세요.</p></details><details><summary>작품 파일 용량 제한은 얼마인가요?</summary><p>작품 파일은 최대 310MB입니다. 이를 초과하면 YouTube에 업로드한 뒤 작품 등록 화면에서 YouTube 링크 방식을 선택해 주세요.</p></details><details><summary>썸네일이 없어도 되나요?</summary><p>네. 썸네일은 선택 사항이며 준비하지 못했다면 기본 대표 이미지가 표시됩니다. AI 장면 분석 기능은 별도 연결이 필요합니다.</p></details><details><summary>AI 활용 표시는 무엇인가요?</summary><p>작품 제작 과정에서 생성형 AI를 사용했다면 업로드 시 체크해 주세요. 이 표시는 창작자가 입력한 정보입니다.</p></details><details><summary>숏카는 무엇인가요?</summary><p>숏카는 짧은 세로형 영상을 발견하고 크리에이터와 반응을 주고받는 숏폼 공간입니다.</p></details><details><summary>신고한 콘텐츠는 어떻게 처리되나요?</summary><p>신고 내용은 운영 검토를 위한 자료로 접수됩니다. 신고만으로 자동 삭제되지는 않으며 운영 정책에 따라 확인이 필요합니다.</p></details><details><summary>리믹스는 무엇인가요?</summary><p>원작자의 허락 또는 이용 조건을 확인한 뒤 원작을 출처로 표시해 새로운 창작물을 만드는 기능입니다.</p></details></div></section>}
+        {tab === "qna" && <section className="hv-section"><div className="hv-heading"><span className="hv-eyebrow">HELP CENTER</span><h1>자주 묻는 질문</h1><p>훈버스 이용에 필요한 기본 안내입니다.</p></div><div className="hv-faq-list"><details><summary>훈버스는 저작권을 준수하나요?</summary><p>네. 훈버스는 저작권법 등 관련 법령과 권리자의 정당한 권리를 존중합니다. 업로더는 본인이 권리를 보유하거나 적법한 이용 허락을 받은 콘텐츠만 등록해야 합니다. 신고가 접수되면 운영팀이 확인하고 필요한 조치를 검토합니다.</p></details><details><summary>AI 심사는 저작권 침해를 확정할 수 있나요?</summary><p>아니요. AI는 유해성·정책 위반 가능성을 보조적으로 점검할 수 있지만, 저작권 소유권이나 침해 여부를 최종 확정하는 법률 판단을 대신하지 않습니다. 권리자 신고와 운영자 검토가 함께 필요합니다.</p></details><details><summary>어떤 작품을 업로드할 수 있나요?</summary><p>창작 애니메이션, 영화, PDF 도서, 오리지널 음악을 등록할 수 있습니다. 업로드 권한을 가진 콘텐츠만 게시해 주세요.</p></details><details><summary>작품 파일 용량 제한은 얼마인가요?</summary><p>작품 파일은 최대 310MB입니다. 이를 초과하면 YouTube에 업로드한 뒤 작품 등록 화면에서 YouTube 링크 방식을 선택해 주세요.</p></details><details><summary>썸네일이 없어도 되나요?</summary><p>네. 썸네일은 선택 사항이며 준비하지 못했다면 기본 대표 이미지가 표시됩니다. AI 장면 분석 기능은 별도 연결이 필요합니다.</p></details><details><summary>AI 활용 표시는 무엇인가요?</summary><p>작품 제작 과정에서 생성형 AI를 사용했다면 업로드 시 체크해 주세요. 이 표시는 창작자가 입력한 정보입니다.</p></details><details><summary>숏카는 무엇인가요?</summary><p>숏카는 짧은 세로형 영상을 발견하고 크리에이터와 반응을 주고받는 숏폼 공간입니다.</p></details><details><summary>신고한 콘텐츠는 어떻게 처리되나요?</summary><p>신고 내용은 운영 검토를 위한 자료로 접수됩니다. 저작권 침해, 유해 콘텐츠, 괴롭힘, 스팸 등 신고 유형을 선택할 수 있습니다. 신고만으로 자동 삭제되지는 않으며 운영 정책과 관련 법령에 따라 확인합니다.</p></details><details><summary>AI 대표 이미지와 AI 심사는 항상 작동하나요?</summary><p>AI 기능은 서버의 AI 제공자 설정과 연결 상태에 따라 제공됩니다. 연결이 확인되지 않으면 AI가 실제 심사하거나 장면을 선택했다고 표시하지 않습니다.</p></details><details><summary>리믹스는 무엇인가요?</summary><p>원작자의 허락 또는 이용 조건을 확인한 뒤 원작을 출처로 표시해 새로운 창작물을 만드는 기능입니다.</p></details></div></section>}
+        {tab === "support" && <section className="hv-section"><div className="hv-heading"><span className="hv-eyebrow">HOONVERSE CUSTOMER CARE</span><h1>고객센터</h1><p>서비스 이용, 계정, 저작권 신고 및 기술 문제를 문의할 수 있습니다.</p></div><div className="hv-form hv-support-card"><h2>운영팀 문의</h2><p>문의할 때는 문제 발생 화면, 작품 링크, 발생 시각과 오류 코드를 함께 알려주시면 확인에 도움이 됩니다. 비밀번호나 인증번호 등 보안정보는 보내지 마세요.</p><a className="hv-button hv-primary" href="mailto:hanchaeho0914@gmail.com?subject=HOONVERSE%20%EA%B3%A0%EA%B0%9D%EC%84%BC%ED%84%B0%20%EB%AC%B8%EC%9D%98">운영팀에 이메일 보내기</a><p><b>운영자 / 관리자 / 소유자 계정</b><br/>hanchaeho0914@gmail.com</p><small>운영자 권한은 해당 이메일로 인증된 계정에만 부여되며, 이메일 주소를 화면에 표시하는 것만으로 권한이 생기지는 않습니다.</small></div></section>}
         {tab === "shorts" && <section className="hv-section hv-shorts-section"><div className="hv-heading"><span className="hv-eyebrow">SHORT FORM SOCIAL</span><h1>숏카</h1><p>크리에이터의 짧은 영상과 사운드를 세로 피드에서 만나보세요.</p></div>{user && ownChannels.length>0 && <form id="hv-short-upload" className="hv-form hv-short-upload" onSubmit={publishShort}><h2>＋ 숏카 업로드</h2><label>영상 제목<input value={shortTitle} onChange={(e)=>setShortTitle(e.target.value)} required maxLength={80}/></label><label>영상 설명<textarea value={shortCaption} onChange={(e)=>setShortCaption(e.target.value)} maxLength={500}/></label><label>음악 / 사운드 제목<input value={shortMusicTitle} onChange={(e)=>setShortMusicTitle(e.target.value)} maxLength={100} placeholder="음악 또는 사운드 제목"/></label><label>음악 파일 (선택)<input type="file" accept="audio/*" onChange={(e)=>setShortMusicFile(e.target.files?.[0]||null)}/><small>MP3 등 오디오 · 최대 20MB</small></label><label>세로형 영상 파일<input type="file" accept="video/mp4,video/webm" onChange={(e)=>setShortFile(e.target.files?.[0]||null)} required/><small>MP4/WebM · 최대 310MB. 초과 시 YouTube 링크를 이용해 주세요.</small></label><button className="hv-button hv-primary" disabled={busy||!shortFile||!shortTitle.trim()}>숏카 게시</button></form>}{shorts.length===0?<div className="hv-empty">아직 숏카가 없습니다. 첫 번째 짧은 영상을 올려보세요!</div>:<div className="hv-shorts-feed">{shorts.map((item)=><article className="hv-short-card" id={`short-${item.id}`} key={item.id}><video src={item.videoURL} controls playsInline preload="metadata"/><div className="hv-short-meta"><b>{item.title}</b><p>{item.caption}</p><small>{item.channelName} · @{item.ownerName}</small>{item.musicTitle&&<small>♫ {item.musicTitle}</small>}{item.musicURL&&<audio className="hv-short-audio" src={item.musicURL} controls/>}{item.remixOfId&&<small className="hv-remix-credit">↗ 원작 숏카 리믹스 · ID {item.remixOfId}</small>}<div className="hv-social-actions"><button className="hv-button" onClick={()=>toggleShortReaction(item.id,"like")}>♥ 하트</button><button className="hv-button" onClick={()=>toggleShortReaction(item.id,"dislike")}>싫어요</button><button className="hv-button" onClick={()=>navigator.clipboard.writeText(window.location.origin+"?short="+item.id).then(()=>setNotice("숏카 링크를 복사했습니다."))}>공유</button><button className="hv-button" onClick={()=>reportContent("short",item.id)}>신고</button><button className="hv-button" onClick={()=>remixShort(item)}>리믹스</button></div><form onSubmit={(e)=>addShortComment(e,item.id)}><input value={shortCommentText[item.id]||""} onChange={(e)=>setShortCommentText((v)=>({...v,[item.id]:e.target.value}))} maxLength={1000} placeholder="댓글을 입력하세요"/><button className="hv-button" disabled={!(shortCommentText[item.id]||"").trim()}>댓글</button></form>{(shortComments[item.id]||[]).map((comment)=><div className="hv-comment" key={comment.id}><b>{comment.ownerName}</b><p>{comment.text}</p><button onClick={()=>toggleCommentReaction(comment.id,"like")}>♥</button><button onClick={()=>toggleCommentReaction(comment.id,"dislike")}>싫어요</button><button onClick={()=>reportContent("comment",comment.id)}>신고</button><button onClick={()=>setShortCommentText((v)=>({...v,[item.id]:"@"+comment.ownerName+" "}))}>답글</button></div>)}</div></article>)}</div>}</section>}
         {tab === "home" && <section className="hv-creator-banner"><span className="hv-eyebrow">FOR CREATORS</span><h2>당신의 창작을 위한<br/><em>새로운 무대.</em></h2><p>작품을 공개하고 나만의 채널을 운영해 보세요.</p><button className="hv-button hv-primary" onClick={() => setTab("upload")}>크리에이터 시작하기 ↗</button></section>}
       </>}
@@ -795,7 +814,7 @@ export function HoonverseApp() {
 
       {showAuth && <div className="hv-modal-backdrop" onClick={() => setShowAuth(false)}><section className="hv-modal" onClick={(e) => e.stopPropagation()}><button className="hv-close" onClick={() => setShowAuth(false)}>×</button><span className="hv-eyebrow">WELCOME TO HOONVERSE</span><h2>{mode === "signup" ? "회원가입" : "로그인"}</h2><form onSubmit={submitAuth}>{mode === "signup" && <><input value={authName} onChange={(e) => setAuthName(e.target.value)} placeholder="닉네임" maxLength={20} required/><label className="hv-policy-consent"><input type="checkbox" checked={policyConsent} onChange={(e) => setPolicyConsent(e.target.checked)} required/><span><a href="/terms/" target="_blank" rel="noopener noreferrer">서비스 이용약관</a> 및 <a href="/privacy/" target="_blank" rel="noopener noreferrer">개인정보 처리방침</a>을 읽었으며 이에 동의합니다.</span></label></>}<input type="email" value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} placeholder="이메일" required/><input type="password" value={authPassword} onChange={(e) => setAuthPassword(e.target.value)} placeholder="비밀번호 (6자 이상)" minLength={6} required/><button className="hv-button hv-primary" disabled={busy || (mode === "signup" && !policyConsent)}>{busy ? "처리 중..." : mode === "signup" ? "가입하기" : "로그인"}</button></form>{mode === "login" && <a className="hv-text-link" href="/reset-password">비밀번호를 잊어버렸나요?</a>}<p>{mode === "signup" ? "이미 계정이 있나요?" : "처음 방문하셨나요?"} <button onClick={() => { setMode(mode === "signup" ? "login" : "signup"); setPolicyConsent(false); }}>{mode === "signup" ? "로그인" : "회원가입"}</button></p></section></div>}
       <section className="hv-section hv-announcement-bottom"><div className="hv-heading"><span className="hv-eyebrow">HOONVERSE NEWS</span><h2>공지사항</h2><p>서비스 소식과 업데이트 안내</p></div><article className="hv-post-card"><h3>훈버스 기능 업데이트</h3><p>크리에이터와 시청자가 함께 만드는 미디어 공간으로 기능을 확장하고 있습니다.</p></article></section>
-      <footer className="hv-footer"><span>훈버스 HOONVERSE · HOON 카툰 스튜디오</span><nav className="hv-footer-links"><a href="/terms/">📄 서비스 이용약관</a><a href="/privacy/">🔐 개인정보 처리방침</a></nav><div className="hv-footer-contact"><span>👤 담당자 한채호</span><span>✉️ <a href="mailto:hanchaeho0914@naver.com">hanchaeho0914@naver.com</a></span><span>📍 사업장 소재지 서울특별시</span></div><small>© HOONVERSE. All rights reserved.</small></footer>
+      <footer className="hv-footer"><span>훈버스 HOONVERSE · HOON 카툰 스튜디오</span><nav className="hv-footer-links"><button className="hv-text-link" onClick={() => setTab("qna")}>Q&A</button><button className="hv-text-link" onClick={() => setTab("support")}>고객센터</button></nav><nav className="hv-footer-links"><a href="/terms/">📄 서비스 이용약관</a><a href="/privacy/">🔐 개인정보 처리방침</a></nav><div className="hv-footer-contact"><span>👤 담당자 한채호</span><span>✉️ <a href="mailto:hanchaeho0914@gmail.com">hanchaeho0914@gmail.com</a></span><span>📍 사업장 소재지 서울특별시</span></div><small>© HOONVERSE. All rights reserved.</small></footer>
     </main>
   );
 }
