@@ -92,7 +92,7 @@ export const chooseThumbnailFrame = onCall(
     const title = typeof request.data?.title === "string" ? request.data.title.slice(0, 80) : "";
     const frames = validateFrames(request.data?.frames);
     const result = await runGeminiJson(
-      "You are selecting a representative thumbnail for a creator's video. Choose the clearest, most informative, visually appealing frame that represents the whole video and avoids text artifacts or awkward crops. Return JSON only: {\\"index\\": integer, \\"reason\\": string}. The index is zero-based and must be within the supplied image order. Video title: " + title,
+      `You are selecting a representative thumbnail for a creator's video. Choose the clearest, most informative, visually appealing frame that represents the whole video and avoids text artifacts or awkward crops. Return JSON only: {"index": integer, "reason": string}. The index is zero-based and must be within the supplied image order. Video title: ${title}`,
       frames
     );
     const index = Number(result.index);
@@ -111,7 +111,7 @@ export const reviewCreatorUpload = onCall(
     const frames = Array.isArray(request.data?.frames) && request.data.frames.length ? validateFrames(request.data.frames) : [];
     if (!title.trim()) throw new HttpsError("invalid-argument", "작품 제목이 필요합니다.");
     const result = await runGeminiJson(
-      "You are a preliminary safety and platform-policy screening assistant for a Korean creator platform. Check the supplied title, description and optional video frames for apparent sexual content involving minors, graphic violence, self-harm promotion, harassment, hate, dangerous wrongdoing, scams, or other clearly harmful content. Do NOT claim to determine copyright ownership or legal infringement. Return JSON only: {\\"decision\\":\\"approve|manual_review|reject\\",\\"reason\\": string, \\"categories\\": string[]}. Use manual_review for uncertainty, possible third-party copyrighted characters/music/logos, or ambiguous cases. Use reject only for clearly severe policy violations. Work title: " + title + "\\nCategory: " + category + "\\nDescription: " + description,
+      `You are a preliminary safety and platform-policy screening assistant for a Korean creator platform. Check the supplied title, description and optional video frames for apparent sexual content involving minors, graphic violence, self-harm promotion, harassment, hate, dangerous wrongdoing, scams, or other clearly harmful content. Do NOT claim to determine copyright ownership or legal infringement. Return JSON only: {"decision":"approve|manual_review|reject","reason": string, "categories": string[]}. Use manual_review for uncertainty, possible third-party copyrighted characters/music/logos, or ambiguous cases. Use reject only for clearly severe policy violations. Work title: ${title}\nCategory: ${category}\nDescription: ${description}`,
       frames
     );
     const allowed = ["approve", "manual_review", "reject"];
