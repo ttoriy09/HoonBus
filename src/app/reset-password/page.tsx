@@ -41,11 +41,19 @@ export default function ResetPasswordPage() {
       });
       setNotice("요청을 접수했습니다. 입력한 이메일의 받은편지함과 스팸함을 확인해 주세요. 계정 존재 여부는 보안상 별도로 안내하지 않습니다.");
     } catch (error) {
-      const code = (error as { code?: string }).code ?? "";
-      setNotice(code === "auth/invalid-email" ? "이메일 주소 형식을 확인해 주세요."
-        : code === "auth/too-many-requests" ? "요청이 많습니다. 잠시 후 다시 시도해 주세요."
-        : code === "auth/unauthorized-domain" ? "Firebase Authentication의 승인된 도메인에 현재 사이트를 추가해 주세요."
-        : "메일 요청을 처리하지 못했습니다. 이메일 주소와 Firebase 설정을 확인한 뒤 다시 시도해 주세요.");
+      const code = (error as { code?: string }).code ?? "unknown";
+      const messages: Record<string, string> = {
+        "auth/invalid-email": "이메일 주소 형식이 올바르지 않습니다. 입력한 주소를 확인해 주세요.",
+        "auth/too-many-requests": "요청이 너무 많습니다. 잠시 기다린 뒤 다시 시도해 주세요.",
+        "auth/unauthorized-domain": "현재 웹사이트 도메인이 Firebase Authentication의 승인된 도메인에 없습니다. Firebase 콘솔의 Authentication → 설정 → 승인된 도메인에 현재 사이트 도메인을 추가해 주세요.",
+        "auth/unauthorized-continue-uri": "비밀번호 재설정 링크의 이동 주소가 승인되지 않았습니다. Firebase Authentication → 설정 → 승인된 도메인에 현재 사이트 도메인을 추가해 주세요.",
+        "auth/invalid-continue-uri": "비밀번호 재설정 링크의 이동 주소가 올바르지 않습니다. Firebase 설정과 사이트 주소를 확인해 주세요.",
+        "auth/missing-continue-uri": "비밀번호 재설정 링크의 이동 주소가 누락되었습니다. 사이트 설정을 확인해 주세요.",
+        "auth/operation-not-allowed": "Firebase Authentication에서 이메일/비밀번호 로그인이 비활성화되어 있습니다. 로그인 제공업체 설정을 확인해 주세요.",
+        "auth/network-request-failed": "네트워크 요청에 실패했습니다. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.",
+        "auth/user-not-found": "해당 이메일에 연결된 계정을 확인할 수 없습니다. 가입할 때 사용한 이메일인지 확인해 주세요."
+      };
+      setNotice(messages[code] ?? `메일 요청 실패 (${code}). Firebase Authentication 설정과 승인된 도메인을 확인해 주세요.`);
     } finally { setBusy(false); }
   }
 
