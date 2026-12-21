@@ -472,3 +472,88 @@ body:has(.hv-shell.theme-light):before{background:radial-gradient(40% 35% at 18%
   .hv-popular-grid{grid-template-columns:1fr}
   .hv-popular-thumb{width:104px}
 }
+
+
+/* Header account controls: keep login/signup and logout horizontal */
+.hv-header{min-width:0;gap:clamp(8px,1.2vw,18px)}
+.hv-brand{flex:0 1 auto;min-width:0}
+.hv-desktop-nav{flex:1 1 auto;min-width:0;justify-content:center;gap:clamp(10px,1.5vw,24px)}
+.hv-account{display:flex;flex:0 0 auto;flex-wrap:nowrap;align-items:center;justify-content:flex-end;gap:7px;min-width:max-content;white-space:nowrap}
+.hv-account>.hv-button{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;word-break:keep-all;min-height:38px;padding:8px 12px}
+.hv-account-identity{flex:0 1 auto;min-width:0;max-width:clamp(70px,12vw,170px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hv-theme-toggle,.hv-header-notify,.hv-settings-shortcut{width:38px;min-width:38px;padding:7px!important}
+.hv-modal{color:#f8fafc}
+.hv-modal input{width:100%;min-width:0}
+@media(max-width:1000px){
+ .hv-header{gap:8px}
+ .hv-desktop-nav{gap:9px}
+ .hv-desktop-nav button{font-size:10px;padding:5px 2px}
+ .hv-account{gap:5px}
+ .hv-account>.hv-button{padding:7px 9px;font-size:10px}
+ .hv-account-identity{max-width:72px}
+}
+@media(max-width:800px){
+ .hv-header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+ .hv-brand{flex:0 1 auto;max-width:42%;overflow:hidden}
+ .hv-brand>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .hv-account{flex:0 0 auto;gap:5px;min-width:0}
+ .hv-account-identity{display:none!important}
+ .hv-account>.hv-button{min-height:34px;padding:6px 9px;font-size:10px}
+ .hv-account>.hv-theme-toggle,.hv-account>.hv-header-notify,.hv-account>.hv-settings-shortcut{width:32px;min-width:32px;padding:5px!important}
+ .hv-header-notify .hv-bell-icon{width:17px;height:17px}
+}
+@media(max-width:390px){
+ .hv-header{padding-left:8px;padding-right:8px;gap:5px}
+ .hv-brand{max-width:34%;font-size:12px;gap:6px}
+ .hv-mark{width:30px;height:30px}
+ .hv-brand b{font-size:9px}
+ .hv-account{gap:3px}
+ .hv-account>.hv-button{padding:6px 7px;font-size:9px}
+ .hv-account>.hv-theme-toggle,.hv-account>.hv-header-notify,.hv-account>.hv-settings-shortcut{width:29px;min-width:29px}
+}
+
+/* Membership tier editor and public tier cards */
+.hv-tier-editor{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0;padding:16px;border:1px solid var(--line);border-radius:15px;background:var(--inp)}
+.hv-tier-editor label:last-of-type{grid-column:1/-1}
+.hv-membership-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:15px;margin-top:18px}
+.hv-membership-card{padding:20px;border:1px solid var(--line);border-radius:17px;background:var(--card);box-shadow:0 10px 28px rgba(15,23,42,.06)}
+.hv-membership-card h3{margin:10px 0;color:var(--fg);font-size:19px}
+.hv-membership-card>strong{display:block;margin:12px 0;color:var(--cyan);font-size:23px}
+.hv-membership-card>strong small{font-size:11px;color:var(--mut)}
+.hv-membership-card p{min-height:52px;color:var(--mut);font-size:12px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:520px){.hv-tier-editor{grid-template-columns:1fr;padding:12px}.hv-tier-editor label:last-of-type{grid-column:auto}}
+
+/* Recovery page follows the saved HOONVERSE theme */
+.hv-recovery-page.theme-light{background:radial-gradient(ellipse at 15% 18%,rgba(99,102,241,.13),transparent 40%),radial-gradient(ellipse at 86% 78%,rgba(14,165,233,.11),transparent 36%),#f5f7fb;color:#172033}
+.hv-recovery-page.theme-light .hv-recovery-brand{color:#172033}
+.hv-recovery-page.theme-light .hv-recovery-brand b{color:#5b5bd6}
+.hv-recovery-page.theme-light .hv-recovery-home{color:#475569;border-color:#d7dfeb;background:rgba(255,255,255,.8)}
+.hv-recovery-page.theme-light .hv-recovery-kicker{color:#5965c8}
+.hv-recovery-page.theme-light .hv-recovery-aside h1{color:#172033}
+.hv-recovery-page.theme-light .hv-recovery-aside h1 em{color:#5b5bd6}
+.hv-recovery-page.theme-light .hv-recovery-aside>p{color:#526078}
+.hv-recovery-page.theme-light .hv-recovery-steps>div{border-color:#dce3ef;background:rgba(255,255,255,.78)}
+.hv-recovery-page.theme-light .hv-recovery-steps>div>span{background:#e7eaff;color:#4f46e5}
+.hv-recovery-page.theme-light .hv-recovery-steps b{color:#24304a}
+.hv-recovery-page.theme-light .hv-recovery-steps small{color:#64748b}
+.hv-recovery-page.theme-light .hv-recovery-security{border-color:#bfdbfe;background:#eff6ff}
+.hv-recovery-page.theme-light .hv-recovery-security b{color:#1e40af}
+.hv-recovery-page.theme-light .hv-recovery-security small{color:#475569}
+.hv-recovery-page.theme-light .hv-recovery-card{border-color:#dce3ef;background:linear-gradient(155deg,#fff,#f8faff);box-shadow:0 24px 70px rgba(30,41,59,.12)}
+.hv-recovery-page.theme-light .hv-recovery-card h2{color:#172033}
+.hv-recovery-page.theme-light .hv-recovery-intro{color:#526078}
+.hv-recovery-page.theme-light .hv-recovery-form label{color:#334155}
+.hv-recovery-page.theme-light .hv-recovery-form input{border-color:#d5deec;background:#fff;color:#172033}
+.hv-recovery-page.theme-light .hv-recovery-form input::placeholder{color:#94a3b8}
+.hv-recovery-page.theme-light .hv-recovery-hint{color:#64748b}
+.hv-recovery-page.theme-light .hv-recovery-account{background:#eef2ff;border-color:#c7d2fe}
+.hv-recovery-page.theme-light .hv-recovery-account small{color:#4f46e5}
+.hv-recovery-page.theme-light .hv-recovery-account b{color:#1e293b}
+.hv-recovery-page.theme-light .hv-recovery-support{background:#effaff;border-color:#bae6fd}
+.hv-recovery-page.theme-light .hv-recovery-support>span{color:#0369a1}
+.hv-recovery-page.theme-light .hv-recovery-support p{color:#475569}
+.hv-recovery-page.theme-light .hv-recovery-support a{color:#1d4ed8}
+.hv-recovery-page.theme-light .hv-recovery-notice{background:#fff7ed;border-color:#fdba74;color:#9a3412}
+.hv-recovery-page.theme-dark{background:radial-gradient(ellipse at 16% 20%,rgba(124,58,237,.34),transparent 38%),radial-gradient(ellipse at 86% 78%,rgba(56,189,248,.2),transparent 34%),#080d1d;color:#f8fafc}
+.hv-recovery-page.theme-dark .hv-recovery-card{background:linear-gradient(155deg,rgba(30,41,75,.96),rgba(15,23,42,.98))}
+@media(max-width:760px){.hv-recovery-page{padding:18px 15px 24px}.hv-recovery-layout{gap:20px}.hv-recovery-aside h1{font-size:clamp(29px,8vw,42px)}}
