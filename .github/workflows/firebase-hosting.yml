@@ -32,6 +32,9 @@ jobs:
         run: cp .env.example .env.local
 
       - name: Build static website
+        env:
+          NEXT_PUBLIC_HOONVERSE_OPEN_SOURCE_AI_URL: ${{ vars.HOONVERSE_OPEN_SOURCE_AI_URL }}
+          NEXT_PUBLIC_HOONVERSE_OPEN_SOURCE_AI_MODEL: ${{ vars.HOONVERSE_OPEN_SOURCE_AI_MODEL }}
         run: npm run build
 
       - name: Type-check Firebase Cloud Functions
