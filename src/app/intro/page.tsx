@@ -1,15 +1,17 @@
+import Link from "next/link";
+
 export default function IntroPage() {
   return (
     <main className="hv-intro-page">
       <header className="hv-intro-header">
-        <a href="/" className="hv-intro-brand"><span>✦</span> 훈버스 <b>HOONVERSE</b></a>
-        <a href="/" className="hv-intro-back">훈버스 시작하기 ↗</a>
+        <Link href="/" className="hv-intro-brand"><span>✦</span> 훈버스 <b>HOONVERSE</b></Link>
+        <Link href="/" className="hv-intro-back">훈버스 시작하기 ↗</Link>
       </header>
       <section className="hv-intro-hero">
         <span className="hv-intro-kicker">THE CREATOR SOCIAL UNIVERSE</span>
         <h1>창작이 콘텐츠가 되고,<br/><em>소통이 새로운 세계가 되는 곳.</em></h1>
         <p>훈버스는 창작자와 팬이 작품을 중심으로 만나고 연결되는 창작 소셜 미디어 플랫폼입니다.</p>
-        <a href="/" className="hv-intro-cta">훈버스 둘러보기 <span>→</span></a>
+        <Link href="/" className="hv-intro-cta">훈버스 둘러보기 <span>→</span></Link>
         <div className="hv-intro-orbit"><div>H<span>✦</span></div><i>CREATORS · STORIES · COMMUNITY</i></div>
       </section>
       <section className="hv-intro-section">
@@ -32,7 +34,7 @@ export default function IntroPage() {
         <span className="hv-intro-kicker">SAFER CREATOR SPACE</span>
         <h2>안전하고 책임 있는 창작 공간을 지향합니다.</h2>
         <p>훈버스는 저작권 존중, 콘텐츠 신고와 운영자 검토, 청소년 보호 기능을 단계적으로 강화하고 있습니다. 안전 기능은 계속 개선 중이며, 모든 콘텐츠의 안전성을 완벽하게 보장한다는 의미는 아닙니다.</p>
-        <a href="/terms/">서비스 이용약관</a><a href="/privacy/">개인정보 처리방침</a>
+        <Link href="/terms/">서비스 이용약관</Link><Link href="/privacy/">개인정보 처리방침</Link>
       </section>
       <footer className="hv-intro-footer">HOONVERSE · 크리에이터와 팬이 함께 만드는 창작 소셜 미디어</footer>
     </main>
