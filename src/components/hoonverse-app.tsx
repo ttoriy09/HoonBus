@@ -665,7 +665,7 @@ export function HoonverseApp() {
       });
       const snap = await getDocs(query(collection(db, "works"), where("published", "==", true), where("visibility", "==", "public"), limit(100)));
       setWorks(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Work));
-      setTitle(""); setDescription(""); setFile(null); setThumbnailFile(null); setThumbnailPreview(""); setThumbnailCandidates([]); setAiReviewResult(""); setYoutube(""); setRightsConfirmed(false); setLegalConfirmed(false); setWorkUploadStep(1); setWorkVisibility("public"); setAiUsed(false); setRemixSourceId("");
+      setTitle(""); setDescription(""); setFile(null); setThumbnailFile(null); setThumbnailPreview(""); setThumbnailCandidates([]); setAiReviewResult(""); setYoutube(""); setRightsConfirmed(false); setLegalConfirmed(false); setWorkUploadStep(1); setWorkVisibility("public"); setAiUsed(false); setKidsSafe(false); setRemixSourceId("");
       setNotice("작품이 훈버스에 게시되었습니다."); setTab("home");
     } catch (error) {
       const code = (error as { code?: string }).code ?? "unknown";
