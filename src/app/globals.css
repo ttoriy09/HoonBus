@@ -557,3 +557,15 @@ body:has(.hv-shell.theme-light):before{background:radial-gradient(40% 35% at 18%
 .hv-recovery-page.theme-dark{background:radial-gradient(ellipse at 16% 20%,rgba(124,58,237,.34),transparent 38%),radial-gradient(ellipse at 86% 78%,rgba(56,189,248,.2),transparent 34%),#080d1d;color:#f8fafc}
 .hv-recovery-page.theme-dark .hv-recovery-card{background:linear-gradient(155deg,rgba(30,41,75,.96),rgba(15,23,42,.98))}
 @media(max-width:760px){.hv-recovery-page{padding:18px 15px 24px}.hv-recovery-layout{gap:20px}.hv-recovery-aside h1{font-size:clamp(29px,8vw,42px)}}
+
+
+/* Child-safety and Kids mode */
+.hv-age-field{display:grid;gap:8px;margin:12px 0;color:var(--hv-text,#fff);font-weight:700}
+.hv-age-field input{width:100%;min-height:44px;padding:10px 12px;border:1px solid rgba(130,160,210,.35);border-radius:12px;background:rgba(12,24,48,.88);color:#f7faff;color-scheme:dark}
+.hv-age-field small{font-size:12px;line-height:1.6;color:#aebdd4;font-weight:400}
+.hv-kids-check{border:1px solid rgba(92,190,255,.38);background:rgba(42,125,190,.10);border-radius:14px;padding:12px}
+.hv-kids-banner{position:relative;z-index:5;display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;padding:12px 16px;margin:10px auto;max-width:1200px;border:1px solid rgba(87,185,255,.35);border-radius:16px;background:linear-gradient(110deg,rgba(18,58,105,.96),rgba(50,40,110,.96));color:#fff}
+.hv-kids-banner b{font-size:16px}.hv-kids-banner span{font-size:13px;color:#dcecff}
+.hv-admin-entry{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.hv-admin-entry p{margin:6px 0 0;color:var(--hv-muted,#aab7ca);line-height:1.6}
+@media(max-width:640px){.hv-admin-entry{align-items:stretch;flex-direction:column}.hv-kids-banner{margin:8px 12px;justify-content:space-between}.hv-kids-banner span{flex-basis:100%;order:3}}
