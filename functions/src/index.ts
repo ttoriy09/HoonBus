@@ -56,23 +56,62 @@ const GEMINI_API_KEY = defineSecret("GEMINI_API_KEY");
 
 type GeminiPart = { text?: string; inlineData?: { mimeType: string; data: string } };
 
-async function runGeminiJson(prompt: string, frames: string[] = []) {
-  const apiKey = GEMINI_API_KEY.value();
-  if (!apiKey) throw new HttpsError("failed-precondition", "AI 심사 키가 설정되지 않았습니다. 운영자가 GEMINI_API_KEY Secret을 등록해야 합니다.");
-  const parts: GeminiPart[] = [{ text: prompt }, ...frames.map((data) => ({ inlineData: { mimeType: "image/jpeg", data } }))];
-  const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent", {
+async function runOpenSourceJson(prompt: string, frames: string[] = []): Promise<Record<string, unknown>> {
+  const endpoint = process.env.OPEN_SOURCE_AI_ENDPOINT?.trim();
+  if (!endpoint) throw new Error("open-source-ai-endpoint-not-configured");
+  const modelName = process.env.OPEN_SOURCE_AI_MODEL?.trim() || "Qwen/Qwen2.5-VL-7B-Instruct";
+  const content: Array<Record<string, unknown>> = [{ type: "text", text: prompt }];
+  frames.forEach((data) => content.push({
+    type: "image_url",
+    image_url: { url: `data:image/jpeg;base64,${data}` }
+  }));
+  const response = await fetch(endpoint, {
     method: "POST",
-    headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
+    headers: { "content-type": "application/json" },
     body: JSON.stringify({
-      contents: [{ role: "user", parts }],
-      generationConfig: { responseMimeType: "application/json", temperature: 0.1 }
+      model: modelName,
+      messages: [{ role: "user", content: frames.length ? content : prompt }],
+      temperature: 0.1
     })
   });
-  if (!response.ok) throw new HttpsError("unavailable", "AI 제공자 응답을 받지 못했습니다.");
-  const payload = await response.json() as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
-  const raw = payload.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join("") ?? "";
-  try { return JSON.parse(raw) as Record<string, unknown>; }
-  catch { throw new HttpsError("internal", "AI 응답 형식을 확인할 수 없습니다."); }
+  if (!response.ok) throw new Error(`open-source-ai-http-${response.status}`);
+  const payload = await response.json() as { choices?: Array<{ message?: { content?: string | Array<{ text?: string }> } }> };
+  const message = payload.choices?.[0]?.message?.content;
+  const raw = Array.isArray(message) ? message.map((part) => part.text ?? "").join("\\n") : message;
+  if (typeof raw !== "string" || !raw.trim()) throw new Error("open-source-ai-empty-response");
+  const cleaned = raw.trim().replace(/^```(?:json)?\\s*/i, "").replace(/\\s*```$/, "");
+  try { return JSON.parse(cleaned) as Record<string, unknown>; }
+  catch { throw new Error("open-source-ai-invalid-json"); }
+}
+
+async function runGeminiJson(prompt: string, frames: string[] = []): Promise<Record<string, unknown>> {
+  try {
+    const apiKey = GEMINI_API_KEY.value();
+    if (!apiKey) throw new Error("gemini-api-key-not-configured");
+    const parts: GeminiPart[] = [{ text: prompt }, ...frames.map((data) => ({ inlineData: { mimeType: "image/jpeg", data } }))];
+    const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts }],
+        generationConfig: { responseMimeType: "application/json", temperature: 0.1 }
+      })
+    });
+    if (!response.ok) throw new Error(`gemini-http-${response.status}`);
+    const payload = await response.json() as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
+    const raw = payload.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join("") ?? "";
+    if (!raw.trim()) throw new Error("gemini-empty-response");
+    try { return JSON.parse(raw) as Record<string, unknown>; }
+    catch { throw new Error("gemini-invalid-json"); }
+  } catch (primaryError) {
+    try {
+      return await runOpenSourceJson(prompt, frames);
+    } catch (fallbackError) {
+      const primaryCode = primaryError instanceof Error ? primaryError.message : "unknown";
+      const fallbackCode = fallbackError instanceof Error ? fallbackError.message : "unknown";
+      throw new HttpsError("unavailable", `AI 제공자에 연결할 수 없습니다. Gemini: ${primaryCode}; 오픈소스 대체 모델: ${fallbackCode}`);
+    }
+  }
 }
 
 function validateFrames(value: unknown): string[] {
