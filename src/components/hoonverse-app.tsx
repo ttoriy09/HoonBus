@@ -21,6 +21,7 @@ import { getDownloadURL, ref, uploadBytesResumable, listAll, deleteObject } from
 import { auth, db, storage, functions } from "@/lib/firebase";
 import { chooseThumbnailWithAI, reviewUploadWithAI } from "@/lib/firebase-ai";
 import { httpsCallable } from "firebase/functions";
+import HoonverseVideoPlayer from "@/components/hoonverse-video-player";
 
 type MembershipTier = { id: string; name: string; price: number; description: string };
 type Channel = { id: string; name: string; description: string; ownerUid: string; ownerName: string; ownerPhotoURL?: string; avatarURL?: string; bannerURL?: string; visibility: "public" | "unlisted" | "private"; membershipTiers?: MembershipTier[]; createdAt?: { seconds: number } };
@@ -1091,11 +1092,11 @@ export function HoonverseApp() {
       {selected ? <section className="hv-detail">
         <button className="hv-button" onClick={() => setSelected(null)}>← 목록으로</button>
         <div className="hv-player">
-          {selected.thumbnailURL && <img className="hv-work-thumbnail" src={selected.thumbnailURL} alt={`${selected.title} 썸네일`} />}
-        {selected.youtubeId ? <iframe src={`https://www.youtube-nocookie.com/embed/${selected.youtubeId}`} title={selected.title} allow="encrypted-media; picture-in-picture; fullscreen" allowFullScreen /> :
+          {selected.youtubeId ? <div className="hv-embed-frame"><iframe src={`https://www.youtube-nocookie.com/embed/${selected.youtubeId}?rel=0&modestbranding=1`} title={selected.title} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowFullScreen /> </div> :
             selected.fileType === "application/pdf" ? <iframe src={selected.fileUrl} title={selected.title} /> :
             selected.category === "music" ? <audio src={selected.fileUrl} controls /> :
-            <video src={selected.fileUrl} controls playsInline />}
+            selected.fileUrl ? <HoonverseVideoPlayer src={selected.fileUrl} title={selected.title} poster={selected.thumbnailURL} /> :
+            <div className="hv-player-empty">재생할 영상 파일이 연결되어 있지 않습니다.</div>}
         </div>
         <span className="hv-eyebrow">{categoryName[selected.category]}</span><h1>{selected.title}</h1><button className="hv-detail-expand" type="button" aria-expanded={workDetailsExpanded} onClick={() => setWorkDetailsExpanded((v) => !v)}>{workDetailsExpanded ? "설명 접기 ⌃" : "작품 설명 펼치기 ⌄"}</button>{workDetailsExpanded && <div className="hv-work-description"><p>{selected.description}</p><div className="hv-stat-grid"><article><b>조회수</b><strong>{Number(selected.viewsCount ?? 0).toLocaleString("ko-KR")}회</strong></article><article><b>좋아요</b><strong>{workLikeCount.toLocaleString("ko-KR")}</strong></article><article><b>싫어요</b><strong>{workDislikeCount.toLocaleString("ko-KR")}</strong></article><article><b>업로드 날짜</b><strong>{selected.createdAt?.seconds ? new Date(selected.createdAt.seconds * 1000).toLocaleDateString("ko-KR") : "정보 없음"}</strong></article><article><b>AI 사용 여부</b><strong>{selected.aiUsed ? "사용" : "미사용"}</strong></article><article><b>공개 범위</b><strong>{selected.visibility === "private" ? "비공개" : selected.visibility === "unlisted" ? "일부 공개" : "공개"}</strong></article></div></div>}
         {selected.ownerUid === user?.uid && <div className="hv-social-actions"><button className="hv-button" type="button" onClick={() => { setEditingWork(selected); setEditingWorkTitle(selected.title); setEditingWorkDescription(selected.description); setEditingWorkVisibility(selected.visibility ?? "public"); }}>작품 정보 수정</button><button className="hv-button hv-danger" type="button" disabled={busy} onClick={() => deleteWork(selected)}>작품 삭제</button></div>}
