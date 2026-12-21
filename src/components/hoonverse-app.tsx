@@ -272,22 +272,23 @@ export function HoonverseApp() {
 
   useEffect(() => {
     if (!selectedChannelId || !db) { setChannelPosts([]); setChannelSubscriberCount(0); setChannelTotalViews(0); return; }
+    const firestore = db;
     const currentChannel = channels.find((item) => item.id === selectedChannelId);
     if (!currentChannel) return;
     let active = true;
     const privateChannel = currentChannel.visibility === "private";
     if (privateChannel && currentChannel.ownerUid !== user?.uid) { setChannelPosts([]); return; }
     const postsCollection = privateChannel ? "privateChannelPosts" : "channelPosts";
-    getDocs(query(collection(db, postsCollection), where("channelId", "==", selectedChannelId), limit(50)))
+    getDocs(query(collection(firestore, postsCollection), where("channelId", "==", selectedChannelId), limit(50)))
       .then((snap) => {
         if (!active) return;
         const posts = snap.docs.map((d) => ({ id: d.id, ...d.data() }) as ChannelPost).sort((a,b) => (b.createdAt?.seconds ?? 0) - (a.createdAt?.seconds ?? 0));
         setChannelPosts(posts);
-        if (user && db) posts.filter((post) => post.ownerUid !== user.uid).forEach((post) => {
+        if (user) posts.filter((post) => post.ownerUid !== user.uid).forEach((post) => {
           const viewKey = "hoonverse-view-post-" + post.id;
           if (!window.sessionStorage.getItem(viewKey)) {
             window.sessionStorage.setItem(viewKey, "1");
-            updateDoc(doc(db, postsCollection, post.id), { viewsCount: increment(1) }).then(() => {
+            updateDoc(doc(firestore, postsCollection, post.id), { viewsCount: increment(1) }).then(() => {
               if (active) setChannelPosts((items) => items.map((item) => item.id === post.id ? { ...item, viewsCount: Number(item.viewsCount ?? 0) + 1 } : item));
             }).catch(() => window.sessionStorage.removeItem(viewKey));
           }
@@ -302,12 +303,12 @@ export function HoonverseApp() {
         }
       })
       .catch(() => { if (active) setNotice("채널 커뮤니티를 불러오지 못했습니다."); });
-    if (user) getDocs(query(collection(db, "channelSubscriptions"), where("subscriberUid", "==", user.uid), limit(500)))
+    if (user) getDocs(query(collection(firestore, "channelSubscriptions"), where("subscriberUid", "==", user.uid), limit(500)))
       .then((snap) => { if (active) setSubscribedChannelIds(snap.docs.map((d) => String(d.data().channelId))); })
       .catch(() => undefined);
     const channelWorks = works.filter((work) => work.channelId === selectedChannelId);
     setChannelTotalViews(channelWorks.reduce((sum, work) => sum + Number(work.viewsCount ?? 0), 0));
-    getDocs(query(collection(db, "channelSubscriptions"), where("channelId", "==", selectedChannelId), where("ownerUid", "==", currentChannel.ownerUid), limit(1000))).then((snap) => { if (active) setChannelSubscriberCount(snap.size); }).catch(() => undefined);
+    getDocs(query(collection(firestore, "channelSubscriptions"), where("channelId", "==", selectedChannelId), where("ownerUid", "==", currentChannel.ownerUid), limit(1000))).then((snap) => { if (active) setChannelSubscriberCount(snap.size); }).catch(() => undefined);
     return () => { active = false; };
   }, [selectedChannelId, channels, user, works]);
 
