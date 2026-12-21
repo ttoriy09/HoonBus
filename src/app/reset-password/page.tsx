@@ -19,9 +19,11 @@ export default function ResetPasswordPage() {
   const [hasActionCode, setHasActionCode] = useState(false);
   const [checkingLink, setCheckingLink] = useState(true);
   const [completed, setCompleted] = useState(false);
+  const [recoveryTheme, setRecoveryTheme] = useState<"light" | "dark">("light");
 
   useEffect(() => {
     let active = true;
+    try { setRecoveryTheme(window.localStorage.getItem("hoonverse-theme") === "dark" ? "dark" : "light"); } catch { setRecoveryTheme("light"); }
     const params = new URLSearchParams(window.location.search);
     const actionCode = params.get("oobCode");
     if (params.get("mode") !== "resetPassword" || !actionCode) {
@@ -104,7 +106,7 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <main className="hv-recovery-page">
+    <main className={`hv-recovery-page ${recoveryTheme === "dark" ? "theme-dark" : "theme-light"}`}>
       <div className="hv-recovery-orb hv-recovery-orb-one" aria-hidden="true" />
       <div className="hv-recovery-orb hv-recovery-orb-two" aria-hidden="true" />
       <header className="hv-recovery-header">
