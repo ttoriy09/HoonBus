@@ -95,7 +95,7 @@ export default function HoonverseVideoPlayer({ src, title, poster }: Props) {
   }
 
   return (
-    <div className="hv-own-player" ref={shellRef}>
+    <div className={"hv-own-player " + (playing ? "is-playing" : "")} ref={shellRef}>
       <video
         ref={videoRef}
         src={src}
@@ -107,7 +107,7 @@ export default function HoonverseVideoPlayer({ src, title, poster }: Props) {
         onDoubleClick={toggleFullscreen}
         onError={() => setPlaying(false)}
       />
-      <div className="hv-player-controls">
+      <div className="hv-player-controls"><div className="hv-player-title-chip">{title}</div>
         <div className="hv-player-progress">
           <span>{formatTime(currentTime)}</span>
           <input
@@ -117,6 +117,7 @@ export default function HoonverseVideoPlayer({ src, title, poster }: Props) {
             max={duration || 0}
             step="0.1"
             value={Math.min(currentTime, duration || 0)}
+            style={{ background: "linear-gradient(90deg,#67e8f9 0%,#8b5cf6 " + (duration ? Math.min(100, currentTime / duration * 100) : 0) + "%,rgba(255,255,255,.22) " + (duration ? Math.min(100, currentTime / duration * 100) : 0) + "%,rgba(255,255,255,.22) 100%)" }}
             onChange={(event) => {
               const next = Number(event.target.value);
               if (videoRef.current) videoRef.current.currentTime = next;
