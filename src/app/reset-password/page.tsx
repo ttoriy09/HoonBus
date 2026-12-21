@@ -3,14 +3,12 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { confirmPasswordReset, sendPasswordResetEmail, verifyPasswordResetCode } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 
 const SUPPORT_EMAIL = "hanchaeho0914@gmail.com";
 
 export default function ResetPasswordPage() {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [verifiedEmail, setVerifiedEmail] = useState("");
@@ -94,7 +92,7 @@ export default function ResetPasswordPage() {
       setCode("");
       setNewPassword("");
       setConfirmPassword("");
-      router.replace("/reset-password");
+      window.history.replaceState(window.history.state, "", "/reset-password");
     } catch (error) {
       const errorCode = (error as { code?: string }).code ?? "";
       setNotice(errorCode === "auth/expired-action-code" || errorCode === "auth/invalid-action-code"
