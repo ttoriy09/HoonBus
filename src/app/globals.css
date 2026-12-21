@@ -684,3 +684,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .hv-intro-footer{padding:28px 0;border-top:1px solid rgba(148,163,184,.17);color:#94a3b8;text-align:center;font-size:11px}
 @media(max-width:800px){.hv-intro-hero{min-height:620px;padding:48px 0 250px}.hv-intro-orbit{top:auto;right:7%;bottom:30px;width:190px;height:190px}.hv-intro-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hv-intro-section{padding:48px 0}.hv-intro-safety{margin:24px 0 45px;padding:22px}.hv-player-controls{padding:30px 10px 9px}.hv-player-title-chip{display:block}.hv-player-toolbar{flex-wrap:wrap}.hv-player-control-group button{min-width:31px;min-height:30px;padding:4px 7px}.hv-player-volume{width:42px}}
 @media(max-width:420px){.hv-intro-grid{grid-template-columns:1fr}.hv-intro-back{font-size:10px}.hv-player-speed{gap:3px}.hv-player-speed select{padding:5px}}
+
+.hv-search-launch{position:fixed;right:18px;top:46vh;z-index:55;width:52px;height:52px;border-radius:18px}
+@media(max-width:800px){.hv-search-launch{right:10px;top:46vh;width:46px;height:46px}}
