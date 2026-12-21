@@ -33,7 +33,6 @@ async function generateWithOpenSourceFallback(prompt: string, frames: string[] =
       model: modelName,
       messages: [{ role: "user", content: frames.length ? content : prompt }],
       temperature: 0.1,
-      response_format: { type: "json_object" }
     })
   });
   if (!response.ok) throw new Error(`open-source-ai-http-${response.status}`);
