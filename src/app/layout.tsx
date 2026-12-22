@@ -43,7 +43,10 @@ export const metadata: Metadata = {
       "max-video-preview": -1
     }
   },
-  verification: {\n    google: "CiOCyWnlKsvVJUMimzFLh_OL_riFEJMbPvMIlfLlDEg",\n    other: { "naver-site-verification": "3113d39350d53c7e2673733eeee73b8e1b51ca95" }\n  }
+  verification: {
+    google: "CiOCyWnlKsvVJUMimzFLh_OL_riFEJMbPvMIlfLlDEg",
+    other: { "naver-site-verification": "3113d39350d53c7e2673733eeee73b8e1b51ca95" }
+  }
 };
 
 export const viewport: Viewport = {
