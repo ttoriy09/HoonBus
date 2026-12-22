@@ -1,4 +1,19 @@
-import Link from "next/link";\nimport type { Metadata } from "next";\n\nexport const metadata: Metadata = {\n  title: "훈버스 소개 | 창작 애니메이션·영화·음악 플랫폼",\n  description: "훈버스(HOONVERSE)의 서비스 소개. 창작 애니메이션, 영화, PDF 도서와 만화, 오리지널 음악을 공유하고 크리에이터 채널에서 소통하는 방법을 알아보세요.",\n  alternates: { canonical: "/intro/" },\n  openGraph: {\n    title: "훈버스 소개 | 창작자 미디어 플랫폼",\n    description: "다양한 창작 콘텐츠를 공유하고 창작자와 소통하는 훈버스(HOONVERSE)를 소개합니다.",\n    url: "https://hooniverse-6dc53-22025.web.app/intro/",\n    siteName: "훈버스 HOONVERSE",\n    locale: "ko_KR",\n    type: "website"\n  }\n};
+import Link from "next/link";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "훈버스 소개 | 창작 애니메이션·영화·음악 플랫폼",
+  description: "훈버스(HOONVERSE)의 서비스 소개. 창작 애니메이션, 영화, PDF 도서와 만화, 오리지널 음악을 공유하고 크리에이터 채널에서 소통하는 방법을 알아보세요.",
+  alternates: { canonical: "/intro/" },
+  openGraph: {
+    title: "훈버스 소개 | 창작자 미디어 플랫폼",
+    description: "다양한 창작 콘텐츠를 공유하고 창작자와 소통하는 훈버스(HOONVERSE)를 소개합니다.",
+    url: "https://hooniverse-6dc53-22025.web.app/intro/",
+    siteName: "훈버스 HOONVERSE",
+    locale: "ko_KR",
+    type: "website"
+  }
+};
 
 export default function IntroPage() {
   return (
