@@ -646,11 +646,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .hv-player-title-chip{display:none;max-width:75%;margin-bottom:9px;padding:6px 12px;border:1px solid rgba(191,219,254,.22);border-radius:999px;background:rgba(15,32,60,.7);color:#eff6ff;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hv-player-progress{gap:12px;color:#eff6ff;font-weight:700}
 .hv-player-progress input{height:7px;appearance:none;-webkit-appearance:none;border-radius:999px;cursor:pointer;outline:none}
-.hv-player-progress input::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;border:3px solid #fff;border-radius:50%;background:#38bdf8;box-shadow:0 2px 10px rgba(0,0,0,.35)}
-.hv-player-progress input::-moz-range-thumb{width:9px;height:9px;border:3px solid #fff;border-radius:50%;background:#38bdf8;box-shadow:0 2px 10px rgba(0,0,0,.35)}
-.hv-own-player.is-playing .hv-player-progress input::-webkit-slider-thumb{animation:hv-playhead-drop 1.15s ease-in-out infinite alternate}
-.hv-own-player.is-playing .hv-player-progress input::-moz-range-thumb{animation:hv-playhead-drop 1.15s ease-in-out infinite alternate}
-@keyframes hv-playhead-drop{from{transform:translateY(-1px)}to{transform:translateY(4px)}}
+.hv-player-progress input::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;border:3px solid #fff;border-radius:50%;background:#38bdf8;box-shadow:0 2px 10px rgba(0,0,0,.35)};transform:none;transition:none
+.hv-player-progress input::-moz-range-thumb{width:9px;height:9px;border:3px solid #fff;border-radius:50%;background:#38bdf8;box-shadow:0 2px 10px rgba(0,0,0,.35);transform:none;transition:none}
 .hv-player-control-group button{min-width:38px;min-height:36px;border:1px solid rgba(191,219,254,.16);border-radius:13px;background:rgba(30,58,95,.72);box-shadow:0 4px 12px rgba(0,0,0,.12)}
 .hv-player-control-group button:hover{background:rgba(59,130,246,.55)}
 .hv-player-speed select{border:1px solid rgba(191,219,254,.28);border-radius:11px;background:#17233b;padding:7px 9px}
