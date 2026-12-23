@@ -25,7 +25,7 @@ export default function IntroPage() {
       <section className="hv-intro-hero">
         <span className="hv-intro-kicker">THE CREATOR SOCIAL UNIVERSE</span>
         <h1>창작이 콘텐츠가 되고,<br/><em>소통이 새로운 세계가 되는 곳.</em></h1>
-        <p>훈버스는 창작자와 팬이 작품을 중심으로 만나고 연결되는 창작 소셜 미디어 플랫폼입니다.</p>
+        <p>훈버스는 창작자와 팬이 작품을 중심으로 만나고 연결되는 창작 소셜 미디어 플랫폼입니다. 이미 게시한 작품도 처음부터 다시 등록할 필요 없이 기존 작품의 수정본으로 교체할 수 있어, 작품 이력과 소통을 이어갈 수 있습니다.</p>
         <Link href="/" className="hv-intro-cta">훈버스 둘러보기 <span>→</span></Link>
         <div className="hv-intro-orbit"><div>H<span>✦</span></div><i>CREATORS · STORIES · COMMUNITY</i></div>
       </section>
@@ -41,9 +41,9 @@ export default function IntroPage() {
       </section>
       <section className="hv-intro-section hv-intro-community">
         <span className="hv-intro-kicker">CREATOR × COMMUNITY</span>
-        <h2>작품 감상에서 창작자와의 소통까지</h2>
-        <p>채널 구독, 댓글, 커뮤니티 게시물, 작품 공유 기능을 통해 창작자와 시청자가 함께 이야기를 만들어 갑니다.</p>
-        <div className="hv-intro-pills"><span>작품 업로드</span><span>크리에이터 채널</span><span>구독과 팔로우</span><span>댓글과 커뮤니티</span><span>작품 발견</span></div>
+        <h2>작품 감상에서 창작자와의 소통, 수정본 관리까지</h2>
+        <p>채널 구독, 댓글, 커뮤니티 게시물, 작품 공유 기능을 통해 창작자와 시청자가 함께 이야기를 만들어 갑니다. 작품을 업데이트할 때는 기존 작품을 삭제하고 다시 올리는 대신 수정 파일로 교체해 작품 ID와 댓글, 조회수, 공유 링크를 유지할 수 있습니다. 수정 파일은 운영자 재검토 후 다시 공개됩니다.</p>
+        <div className="hv-intro-pills"><span>작품 업로드</span><span>기존 작품 수정본 교체</span><span>크리에이터 채널</span><span>구독과 팔로우</span><span>댓글과 커뮤니티</span><span>작품 발견</span></div>
       </section>
       <section className="hv-intro-safety">
         <span className="hv-intro-kicker">SAFER CREATOR SPACE</span>
