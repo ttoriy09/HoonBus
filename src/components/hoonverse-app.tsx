@@ -212,9 +212,15 @@ export function HoonverseApp() {
   useEffect(() => {
     if (!db) return;
     let active = true;
-    getDocs(query(collection(db, "shorts"), orderBy("createdAt", "desc"), limit(60)))
-      .then((snap) => { if (active) setShorts(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as ShortVideo)); })
-      .catch(() => undefined);
+    const publicShortsRequest = getDocs(query(collection(db, "shorts"), where("moderationStatus", "==", "approved"), limit(60)));
+    const ownShortsRequest = user ? getDocs(query(collection(db, "shorts"), where("ownerUid", "==", user.uid), limit(60))) : Promise.resolve(null);
+    Promise.all([publicShortsRequest, ownShortsRequest]).then(([publicSnap, ownSnap]) => {
+      if (!active) return;
+      const merged = new Map<string, ShortVideo>();
+      publicSnap.docs.forEach((d) => merged.set(d.id, { id: d.id, ...d.data() } as ShortVideo));
+      ownSnap?.docs.forEach((d) => merged.set(d.id, { id: d.id, ...d.data() } as ShortVideo));
+      setShorts([...merged.values()].sort((a,b)=>(b.createdAt?.seconds ?? 0)-(a.createdAt?.seconds ?? 0)));
+    }).catch(() => undefined);
     Promise.all([
       getDocs(query(collection(db, "channels"), where("visibility", "==", "public"), orderBy("createdAt", "desc"), limit(60))),
       getDocs(query(collection(db, "works"), where("published", "==", true), where("visibility", "==", "public"), limit(100))),
