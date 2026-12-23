@@ -25,8 +25,18 @@ export default function HoonverseVideoPlayer({ src, title, poster, recommendatio
     return () => { video.removeEventListener("timeupdate", syncTime); video.removeEventListener("loadedmetadata", syncDuration); video.removeEventListener("durationchange", syncDuration); video.removeEventListener("play", onPlay); video.removeEventListener("pause", onPause); video.removeEventListener("ended", onEnd); };
   }, [src]);
   useEffect(() => { const fn = () => setFullscreen(Boolean(document.fullscreenElement)); document.addEventListener("fullscreenchange", fn); return () => document.removeEventListener("fullscreenchange", fn); }, []);
-  useEffect(() => { if (!playing || !controlsVisible || ended) return; const timer = window.setTimeout(() => setControlsVisible(false), 3200); return () => window.clearTimeout(timer); }, [playing, controlsVisible, ended, currentTime]);
-  function revealControls() { setControlsVisible(true); }
+  const hideTimerRef = useRef<number | null>(null);
+  function revealControls() {
+    setControlsVisible(true);
+    if (hideTimerRef.current !== null) window.clearTimeout(hideTimerRef.current);
+    hideTimerRef.current = playing && !ended ? window.setTimeout(() => setControlsVisible(false), 3200) : null;
+  }
+  useEffect(() => {
+    if (hideTimerRef.current !== null) window.clearTimeout(hideTimerRef.current);
+    if (playing && !ended) hideTimerRef.current = window.setTimeout(() => setControlsVisible(false), 3200);
+    else { hideTimerRef.current = null; setControlsVisible(true); }
+    return () => { if (hideTimerRef.current !== null) window.clearTimeout(hideTimerRef.current); };
+  }, [playing, ended]);
   async function togglePlayback() {
     const video = videoRef.current; if (!video) return;
     if (video.paused) { if (video.ended) { video.currentTime = 0; setEnded(false); } try { await video.play(); } catch { setPlaying(false); } } else video.pause();
