@@ -838,6 +838,7 @@ export function HoonverseApp() {
     const cleanTitle = editingWorkTitle.trim();
     const cleanDescription = editingWorkDescription.trim();
     if (!cleanTitle || cleanTitle.length > 80 || cleanDescription.length > 500) return setNotice("제목은 1~80자, 설명은 500자 이내로 입력해 주세요.");
+    if (editingReplacementFile && !storage) return setNotice("파일 저장소에 연결되지 않았습니다. 잠시 후 다시 시도해 주세요.");
     if (editingReplacementFile && editingReplacementFile.size > 310 * 1024 * 1024) return setNotice("교체 파일은 310MB 이하여야 합니다.");
     if (editingReplacementFile && editingWork.category === "book" && editingReplacementFile.type !== "application/pdf") return setNotice("PDF 도서는 PDF 파일로 교체해 주세요.");
     if (editingReplacementFile && (editingWork.category === "anime" || editingWork.category === "movie") && !["video/mp4", "video/webm"].includes(editingReplacementFile.type)) return setNotice("영상 작품은 MP4 또는 WebM 파일로 교체해 주세요.");
@@ -865,7 +866,7 @@ export function HoonverseApp() {
         ...(mediaChanged ? { fileUrl: replacementUrl, storagePath: replacementPath, fileType: replacementType, youtubeId: "", moderationStatus: "manual_review", moderationNote: "수정 파일이 등록되어 운영자 재검토 대기 중입니다." } : {}),
         published: nextPublished, updatedAt: serverTimestamp()
       });
-      if (mediaChanged && editingWork.storagePath && editingWork.storagePath !== replacementPath) await deleteObject(ref(storage, editingWork.storagePath)).catch(() => undefined);
+      if (mediaChanged && storage && editingWork.storagePath && editingWork.storagePath !== replacementPath) await deleteObject(ref(storage, editingWork.storagePath)).catch(() => undefined);
       const updated = { ...editingWork, title: cleanTitle, description: cleanDescription, visibility: editingWorkVisibility, fileUrl: replacementUrl, storagePath: replacementPath, fileType: replacementType, youtubeId: mediaChanged ? "" : editingWork.youtubeId, moderationStatus: mediaChanged ? "manual_review" : editingWork.moderationStatus, published: nextPublished };
       setWorks((items) => items.map((item) => item.id === updated.id ? updated : item));
       setSelected((current) => current?.id === updated.id ? updated : current);
