@@ -51,7 +51,10 @@ service cloud.firestore {
         && request.resource.data.description is string
         && request.resource.data.description.size() <= 500
         && request.resource.data.category in ['anime', 'movie', 'book', 'music']
-        && request.resource.data.aiUsed is bool;
+        && request.resource.data.aiUsed is bool
+        && request.resource.data.kidsSafe is bool
+        && (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get("kidsAccountStatus", "none") != "approved"
+          || (request.resource.data.kidsSafe == true && request.resource.data.moderationStatus == "manual_review" && request.resource.data.published == false));
       allow update: if ((signedIn() && resource.data.ownerUid == request.auth.uid) || isModerator() || (signedIn() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['viewsCount']) && request.resource.data.viewsCount == resource.data.get('viewsCount', 0) + 1))
         && request.resource.data.ownerUid == resource.data.ownerUid
         && ((isModerator() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'description', 'updatedAt', 'moderationStatus', 'moderationNote', 'published', 'visibility', 'reviewedAt', 'reviewedBy'])) || (!isModerator() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'description', 'updatedAt', 'visibility', 'published']) && request.resource.data.visibility in ['public', 'unlisted', 'private'] && request.resource.data.published == (request.resource.data.visibility != 'private' && resource.data.moderationStatus == 'approved')) || (signedIn() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['viewsCount']) && request.resource.data.viewsCount == resource.data.get('viewsCount', 0) + 1))
@@ -118,8 +121,14 @@ service cloud.firestore {
         && request.resource.data.caption is string
         && request.resource.data.caption.size() <= 500
         && request.resource.data.channelId is string
-        && ownsChannel(request.resource.data.channelId);
-      allow update, delete: if (signedIn() && resource.data.ownerUid == request.auth.uid) || isModerator();
+        && ownsChannel(request.resource.data.channelId)
+        && (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get("kidsAccountStatus", "none") != "approved"
+          || (request.resource.data.kidsSafe == true && request.resource.data.moderationStatus == "manual_review"));
+      allow update: if (isModerator() && request.resource.data.ownerUid == resource.data.ownerUid)
+        || (signedIn() && resource.data.ownerUid == request.auth.uid
+          && request.resource.data.ownerUid == resource.data.ownerUid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["title", "caption", "musicTitle", "musicURL", "updatedAt"]));
+      allow delete: if (signedIn() && resource.data.ownerUid == request.auth.uid) || isModerator();
     }
 
     match /workReactions/{reactionId} {
@@ -214,10 +223,12 @@ service cloud.firestore {
     match /users/{userId} {
       allow read: if (signedIn() && request.auth.uid == userId) || isModerator();
       allow create: if signedIn() && request.auth.uid == userId
-        && !request.resource.data.keys().hasAny(['role']);
+        && !request.resource.data.keys().hasAny(["role", "kidsAccountStatus", "kidsAccountVerifiedAt", "kidsAccountReviewedBy"]);
       allow update: if isOwnerAdmin()
         || (signedIn() && request.auth.uid == userId
-          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role']));
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(["role", "kidsAccountVerifiedAt", "kidsAccountReviewedBy"])
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(["kidsAccountStatus"])
+            || (request.resource.data.kidsAccountStatus == "pending" && resource.data.get("kidsAccountStatus", "none") != "approved")));
       allow delete: if (signedIn() && request.auth.uid == userId) || isModerator();
     }
 

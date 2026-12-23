@@ -696,3 +696,31 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .theme-light .hv-header{background:rgba(255,255,255,.72)!important;border-color:rgba(99,102,241,.16)!important;backdrop-filter:blur(22px) saturate(155%);-webkit-backdrop-filter:blur(22px) saturate(155%)}
 .theme-light .hv-desktop-nav{background:rgba(99,102,241,.06);border-color:rgba(99,102,241,.15)}
 .theme-light .hv-bottom-nav{background:rgba(255,255,255,.78)!important;border-color:rgba(99,102,241,.18)!important}
+
+
+/* Creator channel profile, unified Shorts upload, signup steps and Kids visual mode */
+.hv-channel-profile-actions{display:flex;justify-content:flex-start;gap:10px;margin:12px 0 16px}
+.hv-channel-shorts{margin-top:30px;padding-top:22px;border-top:1px solid var(--hv-border,rgba(140,130,190,.2))}
+.hv-channel-shorts h3{margin:0 0 14px;font-size:1.15rem}
+.hv-channel-short-card .hv-art.short{background:linear-gradient(135deg,#28245c,#167bb4);color:#fff}
+.hv-short-add{margin-top:12px}
+.hv-related-shorts{margin-top:18px;padding-top:14px;border-top:1px solid rgba(150,150,190,.2)}
+.hv-related-shorts h3{margin:0 0 10px}
+.hv-related-short-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.hv-related-short-list button{display:flex;flex-direction:column;gap:6px;text-align:left;padding:12px;border:1px solid var(--hv-border,rgba(150,150,190,.2));border-radius:14px;background:rgba(130,140,190,.08);color:inherit}
+.hv-related-short-list small{opacity:.7}
+.hv-signup-progress{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:14px 0 20px}
+.hv-signup-progress span{padding:8px 5px;border-radius:10px;background:rgba(130,140,190,.12);font-size:.72rem;text-align:center;opacity:.6}
+.hv-signup-progress span.active{opacity:1;background:rgba(99,102,241,.18);color:var(--hv-text,#fff);font-weight:700}
+.hv-signup-step{display:flex;flex-direction:column;gap:14px}
+.hv-kids-account-panel{border:1px solid rgba(249,190,75,.35);background:linear-gradient(135deg,rgba(255,230,150,.12),rgba(255,160,205,.10))}
+.hv-security-alert{margin:14px 0;padding:14px;border:1px solid rgba(240,160,80,.45);border-radius:14px;background:rgba(240,160,80,.10)}
+.hv-security-alert p{margin:8px 0;line-height:1.65}
+.hv-shell.kids-mode{--hv-accent:#ff8a3d;background:linear-gradient(135deg,#fff2c7 0%,#ffe1ef 48%,#d9f5ff 100%);color:#38244b}
+.hv-shell.kids-mode .hv-header,.hv-shell.kids-mode .hv-bottom-nav,.hv-shell.kids-mode .hv-form,.hv-shell.kids-mode .hv-work-card,.hv-shell.kids-mode .hv-short-card,.hv-shell.kids-mode .hv-channel{background:rgba(255,255,255,.86);border-color:rgba(255,255,255,.9);color:#38244b;box-shadow:0 12px 35px rgba(120,90,150,.12)}
+.hv-shell.kids-mode .hv-button{border-radius:999px;background:#fff;color:#4a3161;border-color:#f6b8d3}
+.hv-shell.kids-mode .hv-button.hv-primary,.hv-shell.kids-mode .hv-add{background:linear-gradient(135deg,#ff9c68,#ff73a8);color:#fff;border:0}
+.hv-shell.kids-mode .hv-kids-banner{background:linear-gradient(90deg,#ffcf70,#ff9ec7,#9edcff);color:#55355d;border-radius:18px;margin:12px;padding:14px}
+.hv-shell.kids-mode .hv-eyebrow{color:#c15b9b}
+.hv-shell.kids-mode .hv-work-card{border-radius:22px}
+@media(max-width:640px){.hv-signup-progress span{font-size:.62rem;padding:7px 2px}.hv-related-short-list{grid-template-columns:1fr 1fr}}
