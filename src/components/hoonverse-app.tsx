@@ -862,11 +862,11 @@ export function HoonverseApp() {
       const nextPublished = mediaChanged ? false : editingWorkVisibility !== "private" && editingWork.moderationStatus === "approved";
       await updateDoc(doc(db, "works", editingWork.id), {
         title: cleanTitle, description: cleanDescription, visibility: editingWorkVisibility,
-        ...(mediaChanged ? { fileUrl: replacementUrl, storagePath: replacementPath, fileType: replacementType, moderationStatus: "manual_review", moderationNote: "수정 파일이 등록되어 운영자 재검토 대기 중입니다." } : {}),
+        ...(mediaChanged ? { fileUrl: replacementUrl, storagePath: replacementPath, fileType: replacementType, youtubeId: "", moderationStatus: "manual_review", moderationNote: "수정 파일이 등록되어 운영자 재검토 대기 중입니다." } : {}),
         published: nextPublished, updatedAt: serverTimestamp()
       });
       if (mediaChanged && editingWork.storagePath && editingWork.storagePath !== replacementPath) await deleteObject(ref(storage, editingWork.storagePath)).catch(() => undefined);
-      const updated = { ...editingWork, title: cleanTitle, description: cleanDescription, visibility: editingWorkVisibility, fileUrl: replacementUrl, storagePath: replacementPath, fileType: replacementType, moderationStatus: mediaChanged ? "manual_review" : editingWork.moderationStatus, published: nextPublished };
+      const updated = { ...editingWork, title: cleanTitle, description: cleanDescription, visibility: editingWorkVisibility, fileUrl: replacementUrl, storagePath: replacementPath, fileType: replacementType, youtubeId: mediaChanged ? "" : editingWork.youtubeId, moderationStatus: mediaChanged ? "manual_review" : editingWork.moderationStatus, published: nextPublished };
       setWorks((items) => items.map((item) => item.id === updated.id ? updated : item));
       setSelected((current) => current?.id === updated.id ? updated : current);
       setEditingWork(null); setEditingReplacementFile(null);
