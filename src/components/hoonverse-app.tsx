@@ -11,6 +11,7 @@ import {
   updateProfile,
   EmailAuthProvider,
   reauthenticateWithCredential,
+  updatePassword,
   deleteUser
 } from "firebase/auth";
 import type { User } from "firebase/auth";
@@ -536,21 +537,18 @@ export function HoonverseApp() {
 
   async function changeAccountPassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!user || !user.email || !functions) return setNotice("비밀번호 변경 서버가 아직 활성화되지 않았습니다.");
+    if (!user || !user.email) return setNotice("로그인 후 비밀번호를 변경해 주세요.");
     if (newPassword.length < 12 || newPassword.length > 128) return setNotice("새 비밀번호는 12~128자로 설정해 주세요.");
     if (newPassword !== confirmNewPassword) return setNotice("새 비밀번호 확인이 일치하지 않습니다.");
     setBusy(true);
     try {
       await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, currentPassword));
-      await user.getIdToken(true);
-      const changePassword = httpsCallable(functions, "changePasswordSecurely");
-      const result = await changePassword({ newPassword });
-      const data = result.data as { remainingToday?: number };
+      await updatePassword(user, newPassword);
       setCurrentPassword(""); setNewPassword(""); setConfirmNewPassword("");
-      setNotice("비밀번호가 변경되었습니다. 오늘 변경 가능 횟수: " + (data.remainingToday ?? 0) + "회 남음.");
+      setNotice("비밀번호가 변경되었습니다. 다른 사이트에서 같은 비밀번호를 사용했다면 그곳도 별도로 변경해 주세요.");
     } catch (error) {
-      const code = (error as { code?: string }).code ?? "";
-      setNotice(code.includes("resource-exhausted") ? "하루 비밀번호 변경 한도(3회)를 초과했습니다." : code.includes("failed-precondition") || code.includes("auth/requires-recent-login") ? "현재 비밀번호를 다시 확인하고 재인증해 주세요." : code.includes("functions/not-found") ? "비밀번호 변경 서버가 아직 배포되지 않았습니다." : "비밀번호 변경에 실패했습니다. 현재 비밀번호와 서버 설정을 확인해 주세요.");
+      const code = (error as {code?:string}).code ?? "";
+      setNotice(code.includes("auth/weak-password") ? "비밀번호 정책을 확인해 주세요. 12자 이상으로 설정해야 합니다." : code.includes("auth/requires-recent-login") ? "보안을 위해 다시 로그인한 뒤 변경해 주세요." : code.includes("auth/wrong-password") || code.includes("auth/invalid-credential") ? "현재 비밀번호가 올바르지 않습니다." : "비밀번호 변경에 실패했습니다. 인증 상태와 Firebase Authentication 설정을 확인해 주세요.");
     } finally { setBusy(false); }
   }
   async function createChannel(event: FormEvent<HTMLFormElement>) {
