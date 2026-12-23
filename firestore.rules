@@ -53,6 +53,7 @@ service cloud.firestore {
         && request.resource.data.category in ['anime', 'movie', 'book', 'music']
         && request.resource.data.aiUsed is bool
         && request.resource.data.kidsSafe is bool
+        && (request.resource.data.kidsSafe != true || (request.resource.data.moderationStatus == "manual_review" && request.resource.data.published == false))
         && (!exists(/databases/$(database)/documents/users/$(request.auth.uid))
           || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get("kidsAccountStatus", "none") != "approved"
           || (request.resource.data.kidsSafe == true && request.resource.data.moderationStatus == "manual_review" && request.resource.data.published == false));
@@ -125,6 +126,8 @@ service cloud.firestore {
         && request.resource.data.caption.size() <= 500
         && request.resource.data.channelId is string
         && ownsChannel(request.resource.data.channelId)
+        && request.resource.data.kidsSafe is bool
+        && (request.resource.data.kidsSafe != true || request.resource.data.moderationStatus == "manual_review")
         && (!exists(/databases/$(database)/documents/users/$(request.auth.uid))
           || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get("kidsAccountStatus", "none") != "approved"
           || (request.resource.data.kidsSafe == true && request.resource.data.moderationStatus == "manual_review"));
