@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import {
   createUserWithEmailAndPassword,
+  sendEmailVerification,
   onAuthStateChanged,
   signInWithEmailAndPassword,
   signOut,
@@ -128,6 +129,8 @@ export function HoonverseApp() {
   const [authEmail, setAuthEmail] = useState("");
   const [authPassword, setAuthPassword] = useState("");
   const [authName, setAuthName] = useState("");
+  const [signupStep, setSignupStep] = useState(1);
+  const [confirmSignupPassword, setConfirmSignupPassword] = useState("");
   const [policyConsent, setPolicyConsent] = useState(false);
   const [profileName, setProfileName] = useState("");
   const [profileBio, setProfileBio] = useState("");
@@ -451,6 +454,10 @@ export function HoonverseApp() {
   async function submitAuth(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!auth) return setNotice("Firebase Authentication 설정이 필요합니다.");
+    if (mode === "signup" && signupStep !== 4) return;
+    if (mode === "signup" && !authName.trim()) return setNotice("닉네임을 입력해 주세요.");
+    if (mode === "signup" && authPassword.length < 12) return setNotice("보안을 위해 비밀번호는 12자 이상으로 설정해 주세요.");
+    if (mode === "signup" && authPassword !== confirmSignupPassword) return setNotice("비밀번호와 비밀번호 확인이 일치하지 않습니다.");
     if (mode === "signup" && !policyConsent) return setNotice("서비스 이용약관 및 개인정보 처리방침에 동의해야 회원가입할 수 있습니다.");
     if (mode === "signup" && !birthDate) return setNotice("안전한 이용을 위해 생년월일을 확인해 주세요.");
     if (mode === "signup" && birthDate) {
@@ -465,6 +472,8 @@ export function HoonverseApp() {
     try {
       if (mode === "signup") {
         const credential = await createUserWithEmailAndPassword(auth, authEmail.trim(), authPassword);
+        let verificationSent = true;
+        try { await sendEmailVerification(credential.user); } catch { verificationSent = false; }
         if (authName.trim()) await updateProfile(credential.user, { displayName: authName.trim() });
         if (db) {
           try {
@@ -483,7 +492,8 @@ export function HoonverseApp() {
           }
         }
         setPolicyConsent(false); setBirthDate("");
-        setNotice("훈버스 가입이 완료되었습니다.");
+        setNotice(verificationSent ? "가입이 완료되었습니다. 이메일로 보낸 인증 링크를 눌러 이메일 인증을 마쳐 주세요." : "가입은 완료되었지만 인증 메일을 보내지 못했습니다. MY 페이지에서 인증 메일을 다시 요청해 주세요.");
+        setSignupStep(1); setConfirmSignupPassword("");
       } else {
         await signInWithEmailAndPassword(auth, authEmail.trim(), authPassword);
         setNotice("로그인되었습니다.");
@@ -493,7 +503,7 @@ export function HoonverseApp() {
       const code = (error as { code?: string }).code ?? "";
       const messages: Record<string, string> = {
         "auth/email-already-in-use": "이미 사용 중인 이메일입니다. 로그인하거나 다른 이메일을 사용해 주세요.",
-        "auth/weak-password": "비밀번호는 6자 이상으로 설정해 주세요.",
+        "auth/weak-password": "비밀번호는 12자 이상으로 설정해 주세요.",
         "auth/invalid-email": "이메일 주소 형식을 확인해 주세요.",
         "auth/invalid-credential": "이메일 또는 비밀번호가 올바르지 않습니다.",
         "auth/user-not-found": "등록된 계정이 없습니다. 먼저 회원가입해 주세요.",
@@ -1214,7 +1224,7 @@ export function HoonverseApp() {
       </div>}
       {!kidsMode && <nav className="hv-bottom-nav"><button className={tab === "home" ? "active" : ""} onClick={() => { setTab("home"); setSelected(null); setSelectedChannelId(null); window.history.replaceState(window.history.state, "", window.location.pathname); }}>⌂<small>홈</small></button><button className={tab === "channels" ? "active" : ""} onClick={() => { setTab("channels"); setSelected(null); setSelectedChannelId(null); window.history.replaceState(window.history.state, "", window.location.pathname); }}>▣<small>채널</small></button><button className="hv-add" onClick={() => { setTab("upload"); setSelected(null); setSelectedChannelId(null); window.history.replaceState(window.history.state, "", window.location.pathname); }}>＋</button><button className={tab === "shorts" ? "active" : ""} onClick={() => { setTab("shorts"); setSelected(null); setSelectedChannelId(null); window.history.replaceState(window.history.state, "", window.location.pathname); }}>▶<small>숏카</small></button><button className={tab === "my" ? "active" : ""} onClick={() => { setTab("my"); setSelected(null); setSelectedChannelId(null); window.history.replaceState(window.history.state, "", window.location.pathname); }}>◎<small>MY</small></button></nav>}
 
-      {showAuth && <div className="hv-modal-backdrop" onClick={() => setShowAuth(false)}><section className="hv-modal" onClick={(e) => e.stopPropagation()}><button className="hv-close" onClick={() => setShowAuth(false)}>×</button><span className="hv-eyebrow">WELCOME TO HOONVERSE</span><h2>{mode === "signup" ? "회원가입" : "로그인"}</h2><form onSubmit={submitAuth}>{mode === "signup" && <><input value={authName} onChange={(e) => setAuthName(e.target.value)} placeholder="닉네임" maxLength={20} required/><label className="hv-age-field">생년월일<input type="date" value={birthDate} onChange={(e) => setBirthDate(e.target.value)} max={new Date().toISOString().slice(0,10)} required/><small>만 14세 미만은 법정대리인 동의 및 확인 절차가 필요합니다. 현재 해당 인증 기능은 준비 중이므로 가입이 제한됩니다.</small></label><label className="hv-policy-consent"><input type="checkbox" checked={policyConsent} onChange={(e) => setPolicyConsent(e.target.checked)} required/><span><a href="/terms/" target="_blank" rel="noopener noreferrer">서비스 이용약관</a> 및 <a href="/privacy/" target="_blank" rel="noopener noreferrer">개인정보 처리방침</a>을 읽었으며 이에 동의합니다.</span></label></>}<input type="email" value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} placeholder="이메일" required/><input type="password" value={authPassword} onChange={(e) => setAuthPassword(e.target.value)} placeholder="비밀번호 (6자 이상)" minLength={6} required/><button className="hv-button hv-primary" disabled={busy || (mode === "signup" && !policyConsent)}>{busy ? "처리 중..." : mode === "signup" ? "가입하기" : "로그인"}</button></form>{mode === "login" && <a className="hv-text-link hv-forgot-link" href="/reset-password">이메일이 기억나지 않나요? 비밀번호를 잊어버렸나요?</a>}<p>{mode === "signup" ? "이미 계정이 있나요?" : "처음 방문하셨나요?"} <button onClick={() => { setMode(mode === "signup" ? "login" : "signup"); setPolicyConsent(false); setBirthDate(""); }}>{mode === "signup" ? "로그인" : "회원가입"}</button></p></section></div>}
+      {showAuth && <div className="hv-modal-backdrop" onClick={() => setShowAuth(false)}><section className="hv-modal" onClick={(e) => e.stopPropagation()}><button className="hv-close" onClick={() => setShowAuth(false)}>×</button><span className="hv-eyebrow">WELCOME TO HOONVERSE</span><h2>{mode === "signup" ? "회원가입" : "로그인"}</h2>{mode === "signup" ? <><div className="hv-signup-progress"><span className={signupStep>=1?"active":""}>1 연령 확인</span><span className={signupStep>=2?"active":""}>2 약관 동의</span><span className={signupStep>=3?"active":""}>3 닉네임</span><span className={signupStep>=4?"active":""}>4 계정 보안</span></div><form onSubmit={submitAuth}>{signupStep===1 && <div className="hv-signup-step"><h3>먼저 연령을 확인해 주세요</h3><label className="hv-age-field">생년월일<input type="date" value={birthDate} onChange={(e)=>setBirthDate(e.target.value)} max={new Date().toISOString().slice(0,10)} required/><small>만 14세 미만은 법정대리인의 확인 가능한 동의가 필요합니다. 보호자 동의 인증 기능이 마련되기 전까지 가입이 제한됩니다.</small></label><button type="button" className="hv-button hv-primary" onClick={()=>{if(!birthDate)return setNotice("생년월일을 입력해 주세요.");const today=new Date();const dob=new Date(birthDate+"T00:00:00");let age=today.getFullYear()-dob.getFullYear();if(today.getMonth()<dob.getMonth()||(today.getMonth()===dob.getMonth()&&today.getDate()<dob.getDate()))age--;if(!Number.isFinite(dob.getTime())||dob>today)return setNotice("올바른 생년월일을 입력해 주세요.");if(age<14)return setNotice("만 14세 미만은 법정대리인 동의 확인 기능이 마련된 뒤 가입할 수 있습니다.");setSignupStep(2);}}>연령 확인 후 다음</button></div>}{signupStep===2 && <div className="hv-signup-step"><h3>약관 및 개인정보 보호 동의</h3><p>서비스 이용약관과 개인정보 처리방침을 확인해 주세요.</p><label className="hv-policy-consent"><input type="checkbox" checked={policyConsent} onChange={(e)=>setPolicyConsent(e.target.checked)} required/><span><a href="/terms/" target="_blank" rel="noopener noreferrer">서비스 이용약관</a> 및 <a href="/privacy/" target="_blank" rel="noopener noreferrer">개인정보 처리방침</a>에 동의합니다.</span></label><div className="hv-step-actions"><button type="button" className="hv-button" onClick={()=>setSignupStep(1)}>이전</button><button type="button" className="hv-button hv-primary" disabled={!policyConsent} onClick={()=>setSignupStep(3)}>동의하고 다음</button></div></div>}{signupStep===3 && <div className="hv-signup-step"><h3>훈버스에서 사용할 닉네임</h3><label>닉네임<input value={authName} onChange={(e)=>setAuthName(e.target.value)} placeholder="닉네임" maxLength={20} required/></label><div className="hv-step-actions"><button type="button" className="hv-button" onClick={()=>setSignupStep(2)}>이전</button><button type="button" className="hv-button hv-primary" disabled={!authName.trim()} onClick={()=>setSignupStep(4)}>다음</button></div></div>}{signupStep===4 && <div className="hv-signup-step"><h3>이메일 및 계정 보안 설정</h3><label>이메일<input type="email" value={authEmail} onChange={(e)=>setAuthEmail(e.target.value)} placeholder="이메일" autoComplete="email" required/></label><label>비밀번호<input type="password" value={authPassword} onChange={(e)=>setAuthPassword(e.target.value)} placeholder="12자 이상" minLength={12} maxLength={128} autoComplete="new-password" required/></label><label>비밀번호 확인<input type="password" value={confirmSignupPassword} onChange={(e)=>setConfirmSignupPassword(e.target.value)} placeholder="비밀번호 다시 입력" minLength={12} maxLength={128} autoComplete="new-password" required/></label><p className="hv-muted">가입 후 이메일로 인증 링크를 보냅니다. Firebase 기본 이메일 인증은 숫자 보안코드 입력이 아닌 이메일 링크 확인 방식입니다. 별도 숫자 코드를 발급하려면 안전한 서버와 메일 발송 서비스가 추가로 필요합니다.</p><div className="hv-step-actions"><button type="button" className="hv-button" onClick={()=>setSignupStep(3)}>이전</button><button className="hv-button hv-primary" disabled={busy||authPassword.length<12||authPassword!==confirmSignupPassword}>{busy?"가입 처리 중...":"가입 및 인증 메일 발송"}</button></div></div>}</form></> : <form onSubmit={submitAuth}><label>이메일<input type="email" value={authEmail} onChange={(e)=>setAuthEmail(e.target.value)} placeholder="이메일" autoComplete="email" required/></label><label>비밀번호<input type="password" value={authPassword} onChange={(e)=>setAuthPassword(e.target.value)} placeholder="비밀번호" autoComplete="current-password" required/></label><button className="hv-button hv-primary" disabled={busy}>{busy?"로그인 중...":"로그인"}</button></form>}{mode === "login" && <a className="hv-text-link hv-forgot-link" href="/reset-password">이메일이 기억나지 않나요? 비밀번호를 잊어버렸나요?</a>}<p>{mode === "signup" ? "이미 계정이 있나요?" : "처음 방문하셨나요?"} <button type="button" onClick={() => { setMode(mode === "signup" ? "login" : "signup"); setPolicyConsent(false); setBirthDate(""); setSignupStep(1); setConfirmSignupPassword(""); }}>{mode === "signup" ? "로그인" : "회원가입"}</button></p></section></div>}
       <section className="hv-section hv-announcement-bottom"><div className="hv-heading"><span className="hv-eyebrow">HOONVERSE NEWS</span><h2>공지사항</h2><p>서비스 소식과 업데이트 안내</p></div><article className="hv-post-card"><h3>훈버스 기능 업데이트</h3><p>크리에이터와 시청자가 함께 만드는 미디어 공간으로 기능을 확장하고 있습니다.</p></article></section>
       <footer className="hv-footer"><span>훈버스 HOONVERSE · HOON 카툰 스튜디오</span><nav className="hv-footer-links"><button className="hv-text-link" onClick={() => setTab("qna")}>Q&A</button><button className="hv-text-link" onClick={() => setTab("support")}>고객센터</button><a href="/intro/">훈버스 소개</a></nav><nav className="hv-footer-links"><a href="/terms/">📄 서비스 이용약관</a><a href="/privacy/">🔐 개인정보 처리방침</a></nav><div className="hv-footer-contact"><span>👤 담당자 한채호</span><span>✉️ <a href="mailto:hanchaeho0914@gmail.com">hanchaeho0914@gmail.com</a></span><span>📍 사업장 소재지 서울특별시</span></div><small>© HOONVERSE. All rights reserved.</small></footer>
     </main>
