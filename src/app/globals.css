@@ -746,3 +746,21 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .hv-bug-report-note{padding:13px 15px;border:1px solid rgba(56,189,248,.28);border-radius:13px;background:rgba(56,189,248,.07);font-size:12px;line-height:1.7}
 .hv-bug-report-note p{margin:5px 0 0;color:var(--mut)}
 @media(max-width:650px){.hv-player-recommendation-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.hv-player-recommendation b{font-size:10px}.hv-player-end-screen{padding:10px}.hv-player-recommendations h3{margin:5px 0 10px}.hv-player-no-recommendations{gap:10px}.hv-player-no-recommendations>button:first-child{padding:10px 11px;font-size:10px}.hv-player-orbit-icon{width:34px;height:34px;font-size:25px}.hv-player-replay{margin-top:8px}}
+
+
+/* HOONVERSE PDF webtoon-style reader */
+.hv-pdf-reader{width:100%;max-width:1100px;margin:0 auto;overflow:hidden;border:1px solid rgba(125,140,190,.22);border-radius:18px;background:#0c1223;color:#eef4ff;box-shadow:0 18px 55px rgba(4,8,24,.18)}
+.hv-pdf-copyright{position:sticky;top:0;z-index:8;display:flex;flex-direction:column;gap:4px;padding:13px 16px;background:linear-gradient(110deg,#7f1d1d,#991b1b 55%,#7c2d12);color:#fff;border-bottom:1px solid rgba(255,255,255,.18)}
+.hv-pdf-copyright strong{font-size:13px;letter-spacing:.03em}.hv-pdf-copyright span{font-size:12px;font-weight:900}.hv-pdf-copyright small{font-size:10px;line-height:1.55;color:#fee2e2}
+.hv-pdf-toolbar{position:sticky;top:90px;z-index:7;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 14px;background:rgba(15,23,42,.96);border-bottom:1px solid rgba(148,163,184,.2);backdrop-filter:blur(14px)}
+.hv-pdf-toolbar>div:first-child{display:flex;flex-direction:column;gap:3px}.hv-pdf-toolbar b{font-size:12px}.hv-pdf-toolbar small{font-size:10px;color:#aab8d1}
+.hv-pdf-tools{display:flex;align-items:center;gap:7px}.hv-pdf-tools button{min-width:32px;height:31px;padding:0 9px;border:1px solid rgba(148,163,184,.3);border-radius:9px;background:#1e293b;color:#f8fafc;font-weight:800}.hv-pdf-tools button:disabled{opacity:.35}.hv-pdf-tools span{min-width:42px;text-align:center;font-size:11px;font-variant-numeric:tabular-nums}
+.hv-pdf-scroll{max-height:78vh;overflow:auto;overscroll-behavior:contain;background:#252b39;padding:14px 10px 24px;scrollbar-color:#64748b #1e293b}
+.hv-pdf-document{display:flex;flex-direction:column;align-items:center;gap:13px}
+.hv-pdf-page{position:relative;display:flex;flex-direction:column;align-items:center;max-width:100%;padding:0 0 22px;background:#fff;box-shadow:0 8px 28px rgba(0,0,0,.32)}
+.hv-pdf-page canvas{display:block;max-width:100%;height:auto!important}
+.hv-pdf-page-mark{position:absolute;bottom:4px;left:0;right:0;text-align:center;color:rgba(71,85,105,.56);font-size:8px;letter-spacing:.04em;pointer-events:none;user-select:none}
+.hv-pdf-loading,.hv-pdf-error{padding:38px 16px;text-align:center;color:#dbeafe;font-size:13px;line-height:1.7}
+.hv-pdf-footnote{margin:0;padding:10px 14px;background:#111827;color:#aebbd0;font-size:10px;line-height:1.6}
+.theme-light .hv-pdf-reader{background:#fff;color:#172033}.theme-light .hv-pdf-toolbar{background:rgba(248,250,252,.97);color:#172033;border-color:#dbe3ef}.theme-light .hv-pdf-toolbar small{color:#64748b}.theme-light .hv-pdf-tools button{background:#e2e8f0;color:#172033;border-color:#cbd5e1}.theme-light .hv-pdf-footnote{background:#f1f5f9;color:#526078}
+@media(max-width:600px){.hv-pdf-reader{border-radius:12px}.hv-pdf-copyright{padding:11px 12px}.hv-pdf-copyright span{font-size:11px}.hv-pdf-toolbar{top:86px;padding:9px 10px}.hv-pdf-tools{gap:4px}.hv-pdf-tools button{min-width:29px;height:29px;padding:0 7px}.hv-pdf-scroll{padding:9px 0 18px;max-height:75vh}.hv-pdf-document{gap:9px}.hv-pdf-page{padding-bottom:19px}}
