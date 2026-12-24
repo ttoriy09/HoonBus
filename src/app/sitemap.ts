@@ -30,6 +30,11 @@ export default function sitemap(): MetadataRoute.Sitemap {
       url: `${siteUrl}/youth-safety/`,
       changeFrequency: "yearly",
       priority: 0.4
+    },
+    {
+      url: `${siteUrl}/cherry-wiki/`,
+      changeFrequency: "monthly",
+      priority: 0.7
     }
   ];
 }
