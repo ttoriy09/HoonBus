@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 export const metadata: Metadata = {
   title: "벚꽃위키",
@@ -24,8 +25,8 @@ export default function CherryWikiPage() {
           <p>현재 훈버스에는 벚꽃위키 소개 페이지와 자매 사이트 안내가 등록되어 있습니다. 독립 위키의 실제 주소와 문서 편집 기능은 서비스 주소 및 운영 정책이 확정된 뒤 연결됩니다.</p>
         </div>
         <div className="hv-hero-actions">
-          <a className="hv-button hv-primary" href="/">훈버스로 돌아가기</a>
-          <a className="hv-button" href="/intro/">훈버스 소개</a>
+          <Link className="hv-button hv-primary" href="/">훈버스로 돌아가기</Link>
+          <Link className="hv-button" href="/intro/">훈버스 소개</Link>
         </div>
       </section>
     </main>
