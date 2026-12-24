@@ -24,6 +24,7 @@ import { auth, db, storage, functions } from "@/lib/firebase";
 import { chooseThumbnailWithAI, reviewUploadWithAI } from "@/lib/firebase-ai";
 import { httpsCallable } from "firebase/functions";
 import HoonverseVideoPlayer from "@/components/hoonverse-video-player";
+import HoonversePdfReader from "@/components/hoonverse-pdf-reader";
 
 type MembershipTier = { id: string; name: string; price: number; description: string };
 type Channel = { id: string; name: string; description: string; ownerUid: string; ownerName: string; ownerPhotoURL?: string; avatarURL?: string; bannerURL?: string; visibility: "public" | "unlisted" | "private"; membershipTiers?: MembershipTier[]; createdAt?: { seconds: number } };
@@ -1173,7 +1174,7 @@ export function HoonverseApp() {
         <button className="hv-button" onClick={() => setSelected(null)}>← 목록으로</button>
         <div className="hv-player">
           {selected.youtubeId ? <div className="hv-embed-frame"><iframe src={`https://www.youtube-nocookie.com/embed/${selected.youtubeId}?rel=0&modestbranding=1`} title={selected.title} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowFullScreen /> </div> :
-            selected.fileType === "application/pdf" ? <div className="hv-comic-reader"><div className="hv-comic-legal">불법 캡쳐, 촬영 법적 제재</div><div className="hv-comic-toolbar"><b>웹툰형 PDF 뷰어</b><span>페이지를 아래로 스크롤해 감상하세요.</span></div><iframe src={selected.fileUrl ? selected.fileUrl + "#view=FitH&toolbar=0&navpanes=0" : undefined} title={selected.title + " 웹툰형 PDF 뷰어"} /></div> :
+            selected.fileType === "application/pdf" ? <HoonversePdfReader src={selected.fileUrl ?? ""} title={selected.title} /> :
             selected.category === "music" ? <div className="hv-music-player"><div className="hv-music-still">{selected.thumbnailURL ? <img src={selected.thumbnailURL} alt={selected.title + " 스틸컷"} /> : <div aria-label="음악 스틸컷 없음">♫</div>}</div><div className="hv-music-controls"><b>{selected.title}</b><audio src={selected.fileUrl} controls preload="metadata" /></div></div> :
             selected.fileUrl ? <HoonverseVideoPlayer src={selected.fileUrl} title={selected.title} poster={selected.thumbnailURL} recommendations={works.filter(work=>work.id!==selected.id&&work.published===true&&work.visibility==="public"&&(work.category==="anime"||work.category==="movie")&&Boolean(work.fileUrl)&&(!kidsMode||(work.kidsSafe===true&&work.moderationStatus==="approved"))).sort((x,y)=>Number(y.viewsCount??0)-Number(x.viewsCount??0)).slice(0,4)} onSelectRecommendation={(id)=>{const next=works.find(work=>work.id===id);if(next)setSelected(next);}} onBrowse={()=>{setSelected(null);setTab("home");}} /> :
             <div className="hv-player-empty">재생할 영상 파일이 연결되어 있지 않습니다.</div>}
