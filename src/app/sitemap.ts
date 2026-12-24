@@ -25,6 +25,11 @@ export default function sitemap(): MetadataRoute.Sitemap {
       url: `${siteUrl}/privacy/`,
       changeFrequency: "yearly",
       priority: 0.3
+    },
+    {
+      url: `${siteUrl}/youth-safety/`,
+      changeFrequency: "yearly",
+      priority: 0.4
     }
   ];
 }
