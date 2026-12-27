@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import Link from "next/link";
 import type { FormEvent } from "react";
 import type { MLCEngine } from "@mlc-ai/web-llm";
 
@@ -68,7 +69,7 @@ export default function CaebotPage() {
   return (
     <main className="caebot-page">
       <header className="caebot-header">
-        <a href="/" className="caebot-back">← 훈버스로</a>
+        <Link href="/" className="caebot-back">← 훈버스로</Link>
         <div><span className="caebot-eyebrow">HOONVERSE CREATIVE UNIVERSE AI</span><h1>✦ 캐봇 <small>CAEBOT</small></h1><p>창작 세계관을 함께 탐험하는 기기 로컬 AI 대화 서비스</p></div>
         <span className="caebot-local-tag">기기 내 실행 · 무료 오픈소스</span>
       </header>
