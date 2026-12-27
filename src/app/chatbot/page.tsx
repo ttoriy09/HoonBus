@@ -44,14 +44,38 @@ export default function CaebotPage() {
     } finally { setBusy(false); }
   }
 
-  async function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {\n    const file = event.target.files?.[0];\n    if (!file) return;\n    if (file.size > 67 * 1024 * 1024) { setError("첨부 파일은 67MB 이하만 업로드할 수 있습니다."); event.target.value = ""; return; }\n    if (!/(text\\/|application\\/json|application\\/xml)/i.test(file.type) && !/\\.(txt|md|csv|json|xml)$/i.test(file.name)) { setError("현재는 TXT, MD, CSV, JSON, XML 등 텍스트 기반 파일만 읽을 수 있습니다."); event.target.value = ""; return; }\n    try { const content = await file.text(); setAttachmentName(file.name); setAttachmentText(content.slice(0, 80000)); setError(content.length > 80000 ? "파일 내용이 길어 앞부분 80,000자만 대화에 첨부했습니다." : ""); } catch { setError("파일을 읽지 못했습니다."); }\n  }\n\n  async function sendMessage(event: FormEvent<HTMLFormElement>) {
+  async function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (file.size > 67 * 1024 * 1024) {
+      setError("첨부 파일은 67MB 이하만 업로드할 수 있습니다.");
+      event.target.value = "";
+      return;
+    }
+    const supported = /(text\/|application\/json|application\/xml)/i.test(file.type) || /\.(txt|md|csv|json|xml)$/i.test(file.name);
+    if (!supported) {
+      setError("현재는 TXT, MD, CSV, JSON, XML 등 텍스트 기반 파일만 읽을 수 있습니다.");
+      event.target.value = "";
+      return;
+    }
+    try {
+      const content = await file.text();
+      setAttachmentName(file.name);
+      setAttachmentText(content.slice(0, 80000));
+      setError(content.length > 80000 ? "파일 내용이 길어 앞부분 80,000자만 대화에 첨부했습니다." : "");
+    } catch {
+      setError("파일을 읽지 못했습니다.");
+    }
+  }
+
+  async function sendMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const text = prompt.trim();
     if (!text || !engineRef.current || busy) return;
     const next = [...messages, { role: "user" as const, content: text }];
     setMessages(next); setPrompt(""); setBusy(true); setError("");
     try {
-      const system = "당신은 훈버스의 창작 세계관 대화 도우미 캐봇이다. 한국어로 친절하고 명료하게 답한다. 공식 세계관 정보는 사용자가 제공한 설정 자료만 근거로 삼는다. 설정이 없거나 불명확하면 추측하지 말고 질문한다. 사용자가 제공한 세계관 문서와 설정을 요약·확장할 때 원문과 창작 제안을 구분한다. 미성년자에게 안전하고 연령에 적합한 답변을 한다.\n\n[사용자가 제공한 세계관 자료]\n" + (lore.trim() || "아직 제공된 공식 세계관 자료가 없다. 공식 설정을 임의로 만들어내지 말 것.") + (attachmentText ? "\\n\\n[첨부 파일: " + attachmentName + "]\\n" + attachmentText : "");
+      const system = "당신은 훈버스의 창작 세계관 대화 도우미 캐봇이다. 한국어로 친절하고 명료하게 답한다. 공식 세계관 정보는 사용자가 제공한 설정 자료만 근거로 삼는다. 설정이 없거나 불명확하면 추측하지 말고 질문한다. 사용자가 제공한 세계관 문서와 설정을 요약·확장할 때 원문과 창작 제안을 구분한다. 미성년자에게 안전하고 연령에 적합한 답변을 한다.\n\n[사용자가 제공한 세계관 자료]\n" + (lore.trim() || "아직 제공된 공식 세계관 자료가 없다. 공식 설정을 임의로 만들어내지 말 것.") + (attachmentText ? "\n\n[첨부 파일: " + attachmentName + "]\n" + attachmentText : "");
       const response = await engineRef.current.chat.completions.create({
         messages: [
           { role: "system", content: system },
