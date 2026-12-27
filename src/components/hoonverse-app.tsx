@@ -765,7 +765,8 @@ export function HoonverseApp() {
       const snap = await getDocs(query(collection(db, "works"), where("published", "==", true), where("visibility", "==", "public"), limit(100)));
       setWorks(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Work));
       setTitle(""); setDescription(""); setFile(null); setThumbnailFile(null); setThumbnailPreview(""); setThumbnailCandidates([]); setAiReviewResult(""); setYoutube(""); setRightsConfirmed(false); setLegalConfirmed(false); setWorkUploadStep(1); setWorkVisibility("public"); setAiUsed(false); setHoonverseOriginal(false); setKidsSafe(false); setRemixSourceId("");
-      const workUrl = `${window.location.origin}/?channel=${encodeURIComponent(ownChannel.name)}&title=${encodeURIComponent(title.trim())}&id=${encodeURIComponent(workRef.id)}&code=${permalinkCode}`;\n      try { await navigator.clipboard.writeText(workUrl); setNotice("작품이 게시되었습니다. 고유 링크를 복사했습니다."); } catch { setNotice("작품이 게시되었습니다. 작품 상세에서 고유 링크를 복사할 수 있습니다."); } setTab("home");
+      const workUrl = `${window.location.origin}/?channel=${encodeURIComponent(ownChannel.name)}&title=${encodeURIComponent(title.trim())}&id=${encodeURIComponent(workRef.id)}&code=${permalinkCode}`;
+      try { await navigator.clipboard.writeText(workUrl); setNotice("작품이 게시되었습니다. 고유 링크를 복사했습니다."); } catch { setNotice("작품이 게시되었습니다. 작품 상세에서 고유 링크를 복사할 수 있습니다."); } setTab("home");
     } catch (error) {
       const code = (error as { code?: string }).code ?? "unknown";
       const detail = code === "storage/unauthorized" ? "Storage 규칙에서 업로드가 거부되었습니다. 로그인 UID와 배포된 Storage 규칙을 확인해 주세요."
