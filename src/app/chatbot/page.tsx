@@ -73,7 +73,7 @@ export default function CaebotPage() {
           const textContent = await page.getTextContent();
           extracted.push(textContent.items.map((item) => "str" in item ? item.str : "").join(" "));
         }
-        content = extracted.join("\\n");
+        content = extracted.join("\n");
         if (document.numPages > pages) setError("PDF의 처음 30페이지만 읽었습니다.");
       } else {
         content = await file.text();
