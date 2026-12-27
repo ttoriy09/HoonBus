@@ -20,6 +20,8 @@ export default function CaebotPage() {
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [attachmentName, setAttachmentName] = useState("");
+  const [attachmentText, setAttachmentText] = useState("");
 
   async function startLocalModel() {
     if (busy || ready) return;
@@ -42,14 +44,14 @@ export default function CaebotPage() {
     } finally { setBusy(false); }
   }
 
-  async function sendMessage(event: FormEvent<HTMLFormElement>) {
+  async function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {\n    const file = event.target.files?.[0];\n    if (!file) return;\n    if (file.size > 67 * 1024 * 1024) { setError("첨부 파일은 67MB 이하만 업로드할 수 있습니다."); event.target.value = ""; return; }\n    if (!/(text\\/|application\\/json|application\\/xml)/i.test(file.type) && !/\\.(txt|md|csv|json|xml)$/i.test(file.name)) { setError("현재는 TXT, MD, CSV, JSON, XML 등 텍스트 기반 파일만 읽을 수 있습니다."); event.target.value = ""; return; }\n    try { const content = await file.text(); setAttachmentName(file.name); setAttachmentText(content.slice(0, 80000)); setError(content.length > 80000 ? "파일 내용이 길어 앞부분 80,000자만 대화에 첨부했습니다." : ""); } catch { setError("파일을 읽지 못했습니다."); }\n  }\n\n  async function sendMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const text = prompt.trim();
     if (!text || !engineRef.current || busy) return;
     const next = [...messages, { role: "user" as const, content: text }];
     setMessages(next); setPrompt(""); setBusy(true); setError("");
     try {
-      const system = "당신은 훈버스의 창작 세계관 대화 도우미 캐봇이다. 한국어로 친절하고 명료하게 답한다. 공식 세계관 정보는 사용자가 제공한 설정 자료만 근거로 삼는다. 설정이 없거나 불명확하면 추측하지 말고 질문한다. 사용자가 제공한 세계관 문서와 설정을 요약·확장할 때 원문과 창작 제안을 구분한다. 미성년자에게 안전하고 연령에 적합한 답변을 한다.\n\n[사용자가 제공한 세계관 자료]\n" + (lore.trim() || "아직 제공된 공식 세계관 자료가 없다. 공식 설정을 임의로 만들어내지 말 것.");
+      const system = "당신은 훈버스의 창작 세계관 대화 도우미 캐봇이다. 한국어로 친절하고 명료하게 답한다. 공식 세계관 정보는 사용자가 제공한 설정 자료만 근거로 삼는다. 설정이 없거나 불명확하면 추측하지 말고 질문한다. 사용자가 제공한 세계관 문서와 설정을 요약·확장할 때 원문과 창작 제안을 구분한다. 미성년자에게 안전하고 연령에 적합한 답변을 한다.\n\n[사용자가 제공한 세계관 자료]\n" + (lore.trim() || "아직 제공된 공식 세계관 자료가 없다. 공식 설정을 임의로 만들어내지 말 것.") + (attachmentText ? "\\n\\n[첨부 파일: " + attachmentName + "]\\n" + attachmentText : "");
       const response = await engineRef.current.chat.completions.create({
         messages: [
           { role: "system", content: system },
@@ -71,7 +73,7 @@ export default function CaebotPage() {
       <header className="caebot-header">
         <Link href="/" className="caebot-back">← 훈버스로</Link>
         <div><span className="caebot-eyebrow">HOONVERSE CREATIVE UNIVERSE AI</span><h1>✦ 캐봇 <small>CAEBOT</small></h1><p>창작 세계관을 함께 탐험하는 기기 로컬 AI 대화 서비스</p></div>
-        <span className="caebot-local-tag">기기 내 실행 · 무료 오픈소스</span>
+        <span className="caebot-local-tag">기기 내 실행 · 무료 오픈소스</span><Link className="caebot-about-link" href="/chatbot/about/">캐봇 소개 ↗</Link>
       </header>
       <section className="caebot-layout">
         <aside className="caebot-settings">
@@ -86,12 +88,12 @@ export default function CaebotPage() {
           <p className="caebot-disclaimer">첫 실행에는 모델 파일 다운로드가 필요하며 기기 성능·저장 공간·WebGPU 지원 여부에 따라 실행되지 않을 수 있습니다. 대화는 계정이나 서버로 저장되지 않습니다.</p>
         </aside>
         <section className="caebot-chat">
-          <div className="caebot-chat-title"><div><b>캐봇과 대화</b><small>{ready ? "● 로컬 AI 연결됨" : "○ 모델 시작 전"}</small></div><button type="button" onClick={() => setMessages([{role:"assistant",content:"새 대화를 시작할게요. 세계관 자료를 바탕으로 질문해 주세요."}])}>대화 초기화</button></div>
+          <div className="caebot-chat-title"><div><b>캐봇과 대화</b><small>{ready ? "● 로컬 AI 연결됨" : "○ 모델 시작 전"}</small></div><div className="caebot-chat-actions"><span className="caebot-history-soon">대화 내역 기록 · 출시 예정</span><button type="button" onClick={() => setMessages([{role:"assistant",content:"새 대화를 시작할게요. 세계관 자료를 바탕으로 질문해 주세요."}])}>대화 초기화</button></div></div>
           <div className="caebot-messages">
             {messages.map((message, index) => <article className={"caebot-message " + message.role} key={index}><b>{message.role === "assistant" ? "✦ 캐봇" : "나"}</b><p>{message.content}</p></article>)}
             {busy && ready && <div className="caebot-thinking">캐봇이 기기에서 답변을 만들고 있어요…</div>}
           </div>
-          <form className="caebot-input" onSubmit={sendMessage}><textarea value={prompt} onChange={(event) => setPrompt(event.target.value)} placeholder={ready ? "세계관에 관해 질문해 보세요…" : "먼저 기기에서 AI를 시작해 주세요."} rows={2} disabled={!ready || busy}/><button type="submit" disabled={!ready || busy || !prompt.trim()}>전송 ↑</button></form>
+          <form className="caebot-input" onSubmit={sendMessage}><label className="caebot-file-button" title="텍스트 파일 첨부">＋<input type="file" accept=".txt,.md,.csv,.json,.xml,text/plain,text/markdown,text/csv,application/json,application/xml" onChange={handleFileChange} /></label><textarea value={prompt} onChange={(event) => setPrompt(event.target.value)} placeholder={ready ? "세계관에 관해 질문해 보세요…" : "먼저 기기에서 AI를 시작해 주세요."} rows={2} disabled={!ready || busy}/><button type="submit" disabled={!ready || busy || !prompt.trim()} aria-label="메시지 전송">↑</button></form>{attachmentName && <div className="caebot-attachment">첨부됨: {attachmentName} <button type="button" onClick={() => {setAttachmentName("");setAttachmentText("");}}>삭제</button></div>}
         </section>
       </section>
       <footer className="caebot-footer">훈버스 캐봇 · AI 응답은 참고용이며 공식 설정 및 작품의 정본 여부는 창작자가 확인해야 합니다.</footer>
