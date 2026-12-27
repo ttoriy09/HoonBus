@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import type { ChangeEvent, FormEvent } from "react";
-import type { MLCEngine } from "@mlc-ai/web-llm";
+import type { MLCEngine } from "@mlc-ai/web-llm";\nimport { pdfjs } from "react-pdf";\n\npdfjs.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
 
 type ChatMessage = { role: "user" | "assistant"; content: string };
 const MODEL_ID = "Qwen2.5-0.5B-Instruct-q4f16_1-MLC";
@@ -52,19 +52,34 @@ export default function CaebotPage() {
       event.target.value = "";
       return;
     }
-    const supported = /(text\/|application\/json|application\/xml)/i.test(file.type) || /\.(txt|md|csv|json|xml)$/i.test(file.name);
+    const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
+    const supported = isPdf || /(text\/|application\/json|application\/xml)/i.test(file.type) || /\.(txt|md|csv|json|xml)$/i.test(file.name);
     if (!supported) {
-      setError("현재는 TXT, MD, CSV, JSON, XML 등 텍스트 기반 파일만 읽을 수 있습니다.");
+      setError("현재는 PDF, TXT, MD, CSV, JSON, XML 파일을 지원합니다.");
       event.target.value = "";
       return;
     }
     try {
-      const content = await file.text();
+      let content = "";
+      if (isPdf) {
+        const document = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
+        const pages = Math.min(document.numPages, 30);
+        const extracted: string[] = [];
+        for (let pageNo = 1; pageNo <= pages; pageNo++) {
+          const page = await document.getPage(pageNo);
+          const textContent = await page.getTextContent();
+          extracted.push(textContent.items.map((item) => "str" in item ? item.str : "").join(" "));
+        }
+        content = extracted.join("\\n");
+        if (document.numPages > pages) setError("PDF의 처음 30페이지만 읽었습니다.");
+      } else {
+        content = await file.text();
+      }
       setAttachmentName(file.name);
       setAttachmentText(content.slice(0, 80000));
-      setError(content.length > 80000 ? "파일 내용이 길어 앞부분 80,000자만 대화에 첨부했습니다." : "");
+      if (content.length > 80000) setError("파일 내용이 길어 앞부분 80,000자만 대화에 첨부했습니다.");
     } catch {
-      setError("파일을 읽지 못했습니다.");
+      setError("파일을 읽지 못했습니다. 암호화된 PDF 또는 손상된 파일인지 확인해 주세요.");
     }
   }
 
@@ -117,7 +132,7 @@ export default function CaebotPage() {
             {messages.map((message, index) => <article className={"caebot-message " + message.role} key={index}><b>{message.role === "assistant" ? "✦ 캐봇" : "나"}</b><p>{message.content}</p></article>)}
             {busy && ready && <div className="caebot-thinking">캐봇이 기기에서 답변을 만들고 있어요…</div>}
           </div>
-          <form className="caebot-input" onSubmit={sendMessage}><label className="caebot-file-button" title="텍스트 파일 첨부">＋<input type="file" accept=".txt,.md,.csv,.json,.xml,text/plain,text/markdown,text/csv,application/json,application/xml" onChange={handleFileChange} /></label><textarea value={prompt} onChange={(event) => setPrompt(event.target.value)} placeholder={ready ? "세계관에 관해 질문해 보세요…" : "먼저 기기에서 AI를 시작해 주세요."} rows={2} disabled={!ready || busy}/><button type="submit" disabled={!ready || busy || !prompt.trim()} aria-label="메시지 전송">↑</button></form>{attachmentName && <div className="caebot-attachment">첨부됨: {attachmentName} <button type="button" onClick={() => {setAttachmentName("");setAttachmentText("");}}>삭제</button></div>}
+          <form className="caebot-input" onSubmit={sendMessage}><label className="caebot-file-button" title="텍스트 파일 첨부">＋<input type="file" accept=".pdf,.txt,.md,.csv,.json,.xml,application/pdf,text/plain,text/markdown,text/csv,application/json,application/xml" onChange={handleFileChange} /></label><textarea value={prompt} onChange={(event) => setPrompt(event.target.value)} placeholder={ready ? "세계관에 관해 질문해 보세요…" : "먼저 기기에서 AI를 시작해 주세요."} rows={2} disabled={!ready || busy}/><button type="submit" disabled={!ready || busy || !prompt.trim()} aria-label="메시지 전송">↑</button></form>{attachmentName && <div className="caebot-attachment">첨부됨: {attachmentName} <button type="button" onClick={() => {setAttachmentName("");setAttachmentText("");}}>삭제</button></div>}
         </section>
       </section>
       <footer className="caebot-footer">훈버스 캐봇 · AI 응답은 참고용이며 공식 설정 및 작품의 정본 여부는 창작자가 확인해야 합니다.</footer>
