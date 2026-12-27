@@ -4,9 +4,6 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import type { ChangeEvent, FormEvent } from "react";
 import type { MLCEngine } from "@mlc-ai/web-llm";
-import { pdfjs } from "react-pdf";
-
-pdfjs.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
 
 type ChatMessage = { role: "user" | "assistant"; content: string };
 const MODEL_ID = "Qwen2.5-0.5B-Instruct-q4f16_1-MLC";
@@ -65,6 +62,8 @@ export default function CaebotPage() {
     try {
       let content = "";
       if (isPdf) {
+        const { pdfjs } = await import("react-pdf");
+        pdfjs.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
         const document = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
         const pages = Math.min(document.numPages, 30);
         const extracted: string[] = [];
