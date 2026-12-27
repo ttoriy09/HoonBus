@@ -7,10 +7,7 @@ import { storage } from "@/lib/firebase";
 import "react-pdf/dist/Page/AnnotationLayer.css";
 import "react-pdf/dist/Page/TextLayer.css";
 
-pdfjs.GlobalWorkerOptions.workerSrc = new URL(
-  "pdfjs-dist/build/pdf.worker.min.mjs",
-  import.meta.url
-).toString();
+pdfjs.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
 
 type Props = { src: string; storagePath?: string; title: string };
 
@@ -91,10 +88,7 @@ export default function HoonversePdfReader({ src, storagePath, title }: Props) {
       </div>
       <div className="hv-pdf-scroll" ref={containerRef}>
         {!resolvedSrc ? <div className="hv-pdf-error">{loadError || (resolving ? "PDF 파일 주소를 확인하고 있습니다…" : "PDF 파일 주소 또는 저장 경로가 없습니다.")}</div> :
-          fallback ? <div className="hv-pdf-error">
-            <p>{loadError}</p>
-            <a className="hv-button hv-primary" href={resolvedSrc} target="_blank" rel="noopener noreferrer">기본 PDF 뷰어로 열기 ↗</a>
-          </div> :
+          fallback ? <div className="hv-pdf-fallback"><div className="hv-pdf-error"><p>{loadError}</p><a className="hv-button hv-primary" href={resolvedSrc} target="_blank" rel="noopener noreferrer">새 창에서 PDF 열기 ↗</a></div><iframe title={title + " PDF 기본 뷰어"} src={resolvedSrc} className="hv-pdf-native-frame" /></div> :
           <Document
             key={resolvedSrc}
             file={resolvedSrc}
