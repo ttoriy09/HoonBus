@@ -275,7 +275,8 @@ export function HoonverseApp() {
       workSnap.docs.forEach((d) => mergedWorks.set(d.id, { id: d.id, ...d.data() } as Work));
       ownWorkSnap?.docs.forEach((d) => mergedWorks.set(d.id, { id: d.id, ...d.data() } as Work));
       setWorks([...mergedWorks.values()].sort((a, b) => (b.createdAt?.seconds ?? 0) - (a.createdAt?.seconds ?? 0)));
-      const workParams = new URLSearchParams(window.location.search);\n      const requestedWorkId = workParams.get("id") || workParams.get("work");
+      const workParams = new URLSearchParams(window.location.search);
+      const requestedWorkId = workParams.get("id") || workParams.get("work");
       if (requestedWorkId) { const requestedWork = mergedWorks.get(requestedWorkId); if (requestedWork && (requestedWork.visibility === "public" || requestedWork.visibility === "unlisted") && requestedWork.published === true) setSelected(requestedWork); }
     }).catch((error: unknown) => {
       if (!active) return;
@@ -286,7 +287,7 @@ export function HoonverseApp() {
           ? "콘텐츠 조회에 필요한 Firestore 색인이 없습니다. 색인 배포 후 잠시 기다려 주세요."
           : code === "unavailable"
             ? "Firebase 데이터베이스에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요."
-            : `콘텐츠를 불러오지 못했습니다 (\${code}). Firebase 프로젝트 설정을 확인해 주세요.`;
+            : `콘텐츠를 불러오지 못했습니다 (${code}). Firebase 프로젝트 설정을 확인해 주세요.`;
       setNotice(message);
     });
     return () => { active = false; };
