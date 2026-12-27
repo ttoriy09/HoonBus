@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
-import type { FormEvent } from "react";
+import type { ChangeEvent, FormEvent } from "react";
 import type { MLCEngine } from "@mlc-ai/web-llm";
 
 type ChatMessage = { role: "user" | "assistant"; content: string };
@@ -44,7 +44,7 @@ export default function CaebotPage() {
     } finally { setBusy(false); }
   }
 
-  async function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
+  async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
     if (file.size > 67 * 1024 * 1024) {
