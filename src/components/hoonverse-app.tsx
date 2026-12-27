@@ -275,6 +275,8 @@ export function HoonverseApp() {
       workSnap.docs.forEach((d) => mergedWorks.set(d.id, { id: d.id, ...d.data() } as Work));
       ownWorkSnap?.docs.forEach((d) => mergedWorks.set(d.id, { id: d.id, ...d.data() } as Work));
       setWorks([...mergedWorks.values()].sort((a, b) => (b.createdAt?.seconds ?? 0) - (a.createdAt?.seconds ?? 0)));
+      const requestedWorkId = new URLSearchParams(window.location.search).get("work");
+      if (requestedWorkId) { const requestedWork = mergedWorks.get(requestedWorkId); if (requestedWork && (requestedWork.visibility === "public" || requestedWork.visibility === "unlisted") && requestedWork.published === true) setSelected(requestedWork); }
     }).catch((error: unknown) => {
       if (!active) return;
       const code = (error as { code?: string })?.code ?? "unknown";
