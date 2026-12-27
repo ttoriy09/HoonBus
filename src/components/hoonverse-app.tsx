@@ -735,6 +735,7 @@ export function HoonverseApp() {
       let storagePath = "";
       let thumbnailURL = "";
       const workRef = doc(collection(db, "works"));
+      const permalinkCode = workRef.id.slice(-8).toUpperCase();
       if (sourceType === "file" && file) {
         const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-90);
         const folder = workVisibility === "private" ? "private-works" : "works";
@@ -754,7 +755,7 @@ export function HoonverseApp() {
         thumbnailURL = await getDownloadURL(thumbnailRef);
       }
       await setDoc(workRef, {
-        title: title.trim(), description: description.trim(), category: uploadCategory,
+        title: title.trim(), description: description.trim(), category: uploadCategory, permalinkCode,
         channelId, channelName: ownChannel.name, ownerUid: user.uid,
         ownerName: user.displayName || "크리에이터", fileUrl, storagePath,
         fileType: file?.type ?? "", youtubeId: yt, thumbnailURL, remixOfId: remixSourceId || "", visibility: workVisibility, kidsSafe:isKidsUpload, hoonverseOriginal, published: workVisibility !== "private" && aiModerationStatus === "approved" && !isKidsUpload, aiUsed, moderationStatus: isKidsUpload ? "manual_review" : aiModerationStatus, moderationNote: isKidsUpload ? "키즈 콘텐츠는 아동 안전성 확인을 위해 운영자 검수 후 키즈 모드에 공개됩니다." : aiModerationNote,
