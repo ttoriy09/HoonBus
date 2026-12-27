@@ -3,7 +3,10 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import type { ChangeEvent, FormEvent } from "react";
-import type { MLCEngine } from "@mlc-ai/web-llm";\nimport { pdfjs } from "react-pdf";\n\npdfjs.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
+import type { MLCEngine } from "@mlc-ai/web-llm";
+import { pdfjs } from "react-pdf";
+
+pdfjs.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
 
 type ChatMessage = { role: "user" | "assistant"; content: string };
 const MODEL_ID = "Qwen2.5-0.5B-Instruct-q4f16_1-MLC";
