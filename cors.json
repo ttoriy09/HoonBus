@@ -1,0 +1,18 @@
+[
+  {
+    "origin": [
+      "https://hooniverse-6dc53-22025.web.app",
+      "https://hooniverse-6dc53-22025.firebaseapp.com"
+    ],
+    "method": ["GET", "HEAD"],
+    "responseHeader": [
+      "Content-Type",
+      "Content-Length",
+      "Content-Range",
+      "Accept-Ranges",
+      "Range",
+      "ETag"
+    ],
+    "maxAgeSeconds": 3600
+  }
+]
