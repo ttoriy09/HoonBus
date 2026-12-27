@@ -64,8 +64,9 @@ export default function HoonversePdfReader({ src, storagePath, title }: Props) {
         setResolvedSrc(freshUrl);
         setLoadError("");
         return;
-      } catch (refreshError: any) {
-        console.error("HOONVERSE PDF URL refresh failed", { code: refreshError?.code, message: refreshError?.message });
+      } catch (refreshError) {
+        const detail = refreshError instanceof Error ? refreshError.message : String(refreshError);
+        console.error("HOONVERSE PDF URL refresh failed", detail);
       }
     }
     setLoadError("PDF.js에서 파일을 읽지 못했습니다. 아래 기본 PDF 열기를 시도해 주세요.");
