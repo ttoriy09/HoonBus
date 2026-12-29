@@ -821,3 +821,51 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 @media(max-width:1050px){.caebot-shell{grid-template-columns:220px minmax(0,1fr);height:auto;min-height:calc(100vh - 150px)}.caebot-tools-panel{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.caebot-tools-panel>div:first-child{grid-column:1/-1}.caebot-model-card{grid-column:1/-1}.caebot-main-chat{min-height:650px}}
 @media(max-width:700px){.caebot-page{padding:0 12px 35px}.caebot-header{min-height:82px;gap:8px;flex-wrap:wrap;padding:12px 0}.caebot-header h1{font-size:17px}.caebot-header h1 small{display:block;font-size:10px}.caebot-header p{font-size:9px}.caebot-brand-mark{width:34px;height:34px}.caebot-back,.caebot-about-link{font-size:10px}.caebot-service-nav{width:100%;justify-content:flex-end}.caebot-shell{display:flex;flex-direction:column;height:auto;min-height:0;margin-top:12px}.caebot-sidebar{display:none;max-height:250px}.caebot-sidebar.is-open{display:flex}.caebot-main-chat{min-height:calc(100vh - 230px);height:70vh}.caebot-chat-toolbar{min-height:54px;padding:8px}.caebot-mobile-history{display:block!important}.caebot-chat-toolbar>div{flex:1;min-width:0}.caebot-chat-toolbar>div b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.caebot-chat-toolbar>button{font-size:9px;padding:7px}.caebot-messages{padding:14px 10px}.caebot-message{max-width:94%;padding:12px}.caebot-message p{font-size:12px}.caebot-input{margin:0 8px 8px;padding:7px;gap:6px}.caebot-input textarea{font-size:12px}.caebot-input>button,.caebot-file-button{width:36px;height:36px}.caebot-tools-panel{display:flex;flex-direction:column}.caebot-about-grid,.caebot-frame-upload-grid{grid-template-columns:1fr}.caebot-about-hero{margin:22px auto;padding:25px}.caebot-frame-intro{padding:30px 4px 20px}.caebot-frame-upload{min-height:210px}.caebot-frame-controls{align-items:stretch;flex-direction:column}.caebot-frame-controls>*{width:100%}.caebot-generate{min-height:48px}.caebot-update-entry{padding:17px}.caebot-about-grid article{padding:19px}}
 @media(prefers-reduced-motion:reduce){.caebot-messages{scroll-behavior:auto}}
+
+
+/* CAEBOT light studio refresh */
+.caebot-page{color:#23324a!important;background:radial-gradient(ellipse at 12% 0%,#dceeff 0,transparent 42%),radial-gradient(ellipse at 95% 18%,#f0e7ff 0,transparent 36%),linear-gradient(180deg,#f7fbff,#edf4fc 65%,#f8faff)!important}
+.caebot-header{border-bottom-color:#d7e3f1!important}
+.caebot-header h1,.caebot-chat-toolbar b,.caebot-tools-panel h2,.caebot-about-grid h2,.caebot-about-bottom h2,.caebot-frame-result h3,.caebot-update-entry h2{color:#20334d!important}
+.caebot-header h1 small,.caebot-header p,.caebot-model-welcome p,.caebot-model-welcome>small,.caebot-chat-toolbar small,.caebot-tools-panel>div>p,.caebot-tool-card small,.caebot-model-card small,.caebot-frame-intro p,.caebot-frame-upload small,.caebot-frame-status p,.caebot-frame-status small,.caebot-frame-result p,.caebot-frame-notice p,.caebot-about-grid p,.caebot-about-bottom p,.caebot-update-entry li,.caebot-update-footnote{color:#64758d!important}
+.caebot-back,.caebot-about-link,.caebot-service-nav a,.caebot-tool-link,.caebot-home-link{color:#2366a7!important}
+.caebot-brand-mark{box-shadow:0 8px 25px #6796cf35!important}
+.caebot-eyebrow{color:#4777b5!important}
+.caebot-sidebar,.caebot-main-chat,.caebot-tools-panel{background:rgba(255,255,255,.9)!important;border-color:#d9e5f2!important;box-shadow:0 14px 42px #42658c13!important}
+.caebot-history-heading{color:#30435e!important}.caebot-history-heading span{color:#7890aa!important}
+.caebot-history-item{background:#f4f8fd!important}.caebot-history-item.active{background:#e6efff!important;outline:1px solid #a9c6ec!important}
+.caebot-history-item>button:first-child{color:#30445f!important}.caebot-history-item small{color:#7b8da4!important}
+.caebot-delete-chat{color:#71839a!important}.caebot-sidebar-bottom{border-top-color:#e2eaf3!important;color:#536b87!important}.caebot-sidebar-bottom small{color:#8091a6!important}
+.caebot-chat-toolbar{border-bottom-color:#e1eaf3!important}.caebot-chat-toolbar>button{background:#f3f7fc!important;border-color:#dbe6f1!important;color:#42617f!important}
+.caebot-messages{background:linear-gradient(180deg,#f9fcff,#f2f7fd)!important}
+.caebot-message{background:#fff!important;border-color:#dbe7f3!important;box-shadow:0 5px 16px #42658c0b!important}
+.caebot-message.user{background:#e5f1ff!important;border-color:#c3dcf6!important}
+.caebot-message b{color:#3976b5!important}.caebot-message p{color:#293b55!important}
+.caebot-model-welcome>span{color:#628ce0!important}.caebot-model-welcome h2{color:#263b58!important}
+.caebot-shortcuts span{border-color:#dbe7f3!important;color:#5d7592!important;background:#fff}
+.caebot-input{background:#fff!important;border-color:#cbdced!important;box-shadow:0 8px 24px #48688c12!important}
+.caebot-input textarea{color:#243750!important}.caebot-input textarea::placeholder{color:#8b9cb0!important}
+.caebot-file-button{background:#f2f7fd!important;border-color:#d6e3f1!important;color:#426f9d!important}
+.caebot-input-note{color:#74869c!important}
+.caebot-tools-panel{color:#263b55!important}
+.caebot-tool-card{background:#f8fbff!important;border-color:#dbe7f3!important;color:#29415f!important}
+.caebot-tool-card>span{color:#5689c8!important}
+.caebot-model-card{background:#f4f8fd!important;border-color:#dce7f2!important}
+.caebot-model-card b,.caebot-model-card span{color:#344d6b!important}
+.caebot-about-hero{background:radial-gradient(circle at 88% 20%,#b7d9ff66,transparent 38%),linear-gradient(120deg,#fff,#eaf3ff)!important;border-color:#d1e1f1!important;box-shadow:0 16px 40px #416b9910}
+.caebot-about-hero h2,.caebot-frame-intro h2{color:#243b59!important}
+.caebot-about-hero h2 em,.caebot-frame-intro h2 em{color:#4e7fd2!important}
+.caebot-about-hero p{color:#5f7189!important}
+.caebot-about-grid article,.caebot-update-entry,.caebot-frame-status,.caebot-frame-result,.caebot-frame-notice{background:#fff!important;border-color:#dbe6f1!important;box-shadow:0 8px 25px #45658a0b}
+.caebot-about-grid article>span{color:#5684c2!important}
+.caebot-about-bottom{background:#e6f1ff!important;border:1px solid #d0e2f4}
+.caebot-frame-upload{background:#fff!important;border-color:#b9cee4!important;color:#314967!important}
+.caebot-frame-upload>span{color:#527eb8!important}
+.caebot-frame-controls label{color:#435b78!important}
+.caebot-frame-controls select{background:#fff!important;border-color:#d0dfed!important;color:#2d435f!important}
+.caebot-generate,.caebot-start,.caebot-new-chat{background:linear-gradient(110deg,#4d79d4,#2b9ac4)!important;color:#fff!important;box-shadow:0 8px 20px #4b86c633!important}
+.caebot-update-entry>div{color:#7487a0!important}.caebot-update-entry>div b{color:#4679bd!important}
+.caebot-error{color:#b42342!important}
+.caebot-footer{color:#72839a!important}
+.caebot-home-link{font-weight:900}
+@media(max-width:700px){.caebot-service-nav{justify-content:flex-start!important;flex-wrap:wrap}.caebot-shell{min-height:0}.caebot-main-chat{height:calc(100dvh - 210px)!important;min-height:540px}.caebot-sidebar.is-open{max-height:280px}.caebot-page{padding-left:12px!important;padding-right:12px!important}}
