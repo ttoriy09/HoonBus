@@ -9,7 +9,7 @@ export default function PrivacyPage() {
       <article className="hv-document">
         <span className="hv-eyebrow">HOONIVERSE · PRIVACY</span>
         <h1>개인정보 처리방침</h1>
-        <p className="hv-document-date">문서 갱신일: 2026년 12월 21일 · 정식 시행 전 검토본</p>
+        <p className="hv-document-date">문서 갱신일: 2026년 12월 29일 · 정식 시행 전 검토본</p>
         <div className="hv-policy-notice"><strong>실제 운영 환경 확인이 필요한 문서입니다.</strong><br/>현재 코드에서 확인되는 개인정보 처리 항목과 서비스 기능을 기준으로 작성했습니다. 정식 공개 전 운영 주체·개인정보 보호책임자, Firebase 데이터베이스·스토리지 위치, Google 및 AI 제공업체의 국외 이전 조건, 보유기간과 법적 근거를 실제 콘솔·계약 내용으로 확인해 확정해야 합니다.</div>
 
         <h2>1. 개인정보 처리 목적</h2>
