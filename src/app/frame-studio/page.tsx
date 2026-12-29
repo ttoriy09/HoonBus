@@ -59,7 +59,7 @@ export default function FrameStudioPage() {
    const wasm = await import("onnxruntime-web");
    (wasm.env as unknown as { wasm: { numThreads: number } }).wasm.numThreads = 1;
    const session = await wasm.InferenceSession.create(MODEL_URL, { executionProviders: ["wasm"], graphOptimizationLevel: "all" });
-   ortRef.current = wasm as unknown as OrtModule; sessionRef.current = session; setBackend("WASM CPU · 기기 내 실행");
+   ortRef.current = wasm as unknown as OrtModule; sessionRef.current = session as unknown as OrtSession; setBackend("WASM CPU · 기기 내 실행");
    setModelReady(true); setStatus("RIFE 모델 준비 완료 · 사용자 기기의 CPU에서 실행합니다. GPUBuffer 오류를 피하기 위해 WebGPU를 기본 사용하지 않습니다.");
   } catch (cause) { setError("기기에서 모델을 불러오지 못했습니다. 네트워크·저장 공간·브라우저 호환성을 확인해 주세요. " + (cause instanceof Error ? cause.message : String(cause))); setStatus("모델 준비 실패"); }
   finally { setBusy(false); }
