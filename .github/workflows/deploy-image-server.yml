@@ -1,0 +1,45 @@
+name: Deploy HOONVERSE image server to Hugging Face Spaces
+
+on:
+  push:
+    branches:
+      - feature/firebase-foundation
+    paths:
+      - "image-server/**"
+      - ".github/workflows/deploy-image-server.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hoonverse-image-server
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate server source
+        run: |
+          python -m py_compile image-server/main.py
+          test -f image-server/Dockerfile
+          test -f image-server/README.md
+
+      - name: Sync image server to Hugging Face Space
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE_ID: ${{ vars.HF_SPACE_ID }}
+        run: |
+          if [ -z "$HF_TOKEN" ] || [ -z "$HF_SPACE_ID" ]; then
+            echo "Deployment skipped: configure HF_TOKEN and HF_SPACE_ID in GitHub Actions settings."
+            exit 0
+          fi
+          git subtree split --prefix=image-server -b image-server-deploy
+          git remote add hf "https://user:$HF_TOKEN@huggingface.co/spaces/$HF_SPACE_ID"
+          git push hf image-server-deploy:main --force
