@@ -95,7 +95,9 @@ def health():
 
 @app.post("/generate")
 def generate(payload: GenerateRequest, request: Request, authorization: Optional[str] = Header(default=None)):
-    if API_KEY and authorization != f"Bearer {API_KEY}":
+    if not API_KEY:
+        raise HTTPException(status_code=503, detail="서버 운영자가 API 키를 설정해야 합니다.")
+    if authorization != f"Bearer {API_KEY}":
         raise HTTPException(status_code=401, detail="인증이 필요합니다.")
     client_ip = request.headers.get("x-forwarded-for", request.client.host if request.client else "unknown").split(",")[0].strip()
     check_rate_limit(client_ip)
