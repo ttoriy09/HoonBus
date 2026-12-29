@@ -13,6 +13,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${siteUrl}/youth-safety/`, changeFrequency: "yearly", priority: 0.4 },
     { url: `${siteUrl}/chatbot/`, changeFrequency: "monthly", priority: 0.8 },
     { url: `${siteUrl}/chatbot/about/`, changeFrequency: "monthly", priority: 0.6 },
+    { url: `${siteUrl}/frame-studio/`, changeFrequency: "monthly", priority: 0.8 },
+    { url: `${siteUrl}/updates/`, changeFrequency: "weekly", priority: 0.5 },
     { url: `${siteUrl}/cherry-wiki/`, changeFrequency: "monthly", priority: 0.7 }
   ];
 }
