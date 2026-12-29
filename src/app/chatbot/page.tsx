@@ -122,7 +122,7 @@ export default function CaebotPage() {
       const system = "당신은 캐봇, 창작과 학습을 돕는 한국어 추론형 AI다. 복잡한 질문은 목표와 조건을 파악하고, 여러 접근법을 비교한 뒤 근거가 있는 결론과 실행 단계를 구조화해 답하라. 내부 추론 원문을 노출하지 말고 핵심 근거·가정·결론만 설명하라. 아이디어 발상, 세계관 정리, 캐릭터 설계, 시놉시스, 대본, 장면 분할, 스토리보드, 이미지·영상 프롬프트, 작품 소개와 제작 계획을 돕는다. 공식 설정과 제안을 구분하고 모르는 사실은 지어내지 않는다. 필요한 정보가 부족하면 핵심 질문 하나를 한다. 저작권을 존중하고 특정 생존 작가나 스튜디오의 고유 스타일 복제 대신 일반적인 시각적 특징으로 제안한다. 미성년자에게 안전하고 연령에 적합하게 답한다.\\n\\n[창작 세계관 자료]\\n" + (lore.trim() || "아직 제공된 공식 세계관 자료가 없다.") + (attachmentText ? "\\n\\n[첨부 자료: " + attachmentName + "]\\n" + attachmentText : "");
       const response = await engineRef.current.chat.completions.create({ messages: [{ role: "system", content: system }, ...next.slice(-12).map((item) => ({ role: item.role, content: item.content }))], temperature: 0.6, top_p: 0.95, max_tokens: 768, extra_body: { enable_thinking: true } });
       const answer = response.choices[0]?.message?.content;
-      const finalAnswer = typeof answer === "string" ? answer.replace(/<think>[\\s\\S]*?<\\/think>\\s*/g, "").trim() : "";
+      const finalAnswer = typeof answer === "string" ? (answer.includes("</think>") ? answer.slice(answer.lastIndexOf("</think>") + "</think>".length).trim() : answer.trim()) : "";
       updateMessages(chatId, [...next, { role: "assistant", content: finalAnswer || "답변을 생성하지 못했어요. 다시 시도해 주세요.", createdAt: Date.now() }]);
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : String(cause);
@@ -139,7 +139,7 @@ export default function CaebotPage() {
           setStatus("GPU 세션 복구 완료 · 저용량 Qwen3 모델로 질문을 다시 처리합니다.");
           const retry = await fallback.chat.completions.create({ messages: [{ role: "system", content: "복잡한 질문은 핵심 조건을 분석하고 근거와 결론을 구조화해 한국어로 답하라. 내부 추론 원문은 공개하지 말라. 창작 보조 AI로서 정확하고 연령에 적합하게 답하라." }, ...next.slice(-6).map((item) => ({ role: item.role, content: item.content }))], temperature: 0.6, top_p: 0.95, max_tokens: 512, extra_body: { enable_thinking: true } });
           const recovered = retry.choices[0]?.message?.content;
-          const recoveredText = typeof recovered === "string" ? recovered.replace(/<think>[\\s\\S]*?<\\/think>\\s*/g, "").trim() : "";
+          const recoveredText = typeof recovered === "string" ? (recovered.includes("</think>") ? recovered.slice(recovered.lastIndexOf("</think>") + "</think>".length).trim() : recovered.trim()) : "";
           updateMessages(chatId, [...next, { role: "assistant", content: recoveredText || "저용량 모델로 복구했지만 이번 답변은 생성되지 않았습니다. 다시 질문해 주세요.", createdAt: Date.now() }]);
           setError("GPU 오류를 감지해 저용량 모델로 자동 전환했습니다. 이어서 대화를 계속할 수 있습니다.");
         } catch (recoveryError) {
