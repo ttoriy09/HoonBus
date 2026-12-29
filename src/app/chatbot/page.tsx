@@ -7,7 +7,7 @@ import type { MLCEngine } from "@mlc-ai/web-llm";
 type ChatMessage = { role: "user" | "assistant"; content: string; createdAt: number };
 type Conversation = { id: string; title: string; messages: ChatMessage[]; updatedAt: number };
 const STORAGE_KEY = "caebot-conversations-v2";
-const MODEL_ID = "Qwen3-1.7B-q4f16_1-MLC";
+const MODEL_ID = "Qwen3-0.6B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID = "Qwen3-0.6B-q4f16_1-MLC";
 const welcome = "안녕하세요! 창작을 돕는 캐봇입니다. 세계관 설정, 캐릭터, 시놉시스, 대본, 장면 구성과 이미지 프롬프트를 함께 정리해 볼 수 있어요. 공식 설정과 새롭게 제안하는 아이디어는 구분해서 답할게요.";
 function makeConversation(): Conversation {
@@ -25,7 +25,7 @@ export default function CaebotPage() {
   const [status, setStatus] = useState("모델 미실행 · 기기에서 AI를 시작해 주세요.");
   const [progress, setProgress] = useState(0);
   const [ready, setReady] = useState(false);
-  const [activeModel, setActiveModel] = useState("Qwen3 1.7B · 추론 모드");
+  const [activeModel, setActiveModel] = useState("Qwen3 0.6B · 저메모리 추론 모드");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [attachmentName, setAttachmentName] = useState("");
@@ -70,15 +70,15 @@ export default function CaebotPage() {
           setStatus(report.text || label + " 모델을 기기에 준비하고 있습니다…");
         }
       });
-      try { await engine.reload(modelId, { context_window_size: modelId === FALLBACK_MODEL_ID ? 1024 : 2048, temperature: 0.6, top_p: 0.95 }); return engine; }
+      try { await engine.reload(modelId, { context_window_size: 1024, temperature: 0.6, top_p: 0.95 }); return engine; }
       catch (cause) { try { await engine.unload(); } catch { /* release partial model */ } throw cause; }
     };
     try {
       if (!("gpu" in navigator)) throw new Error("이 브라우저 또는 기기는 WebGPU를 지원하지 않습니다. 최신 Chrome 계열 브라우저에서 다시 확인해 주세요.");
-      setStatus("Qwen3 1.7B 추론 모델을 준비하고 있습니다. 첫 실행에는 모델 다운로드와 저장 공간이 필요합니다.");
+      setStatus("저메모리 Qwen3 0.6B 추론 모델을 준비하고 있습니다. 첫 실행에는 모델 다운로드가 필요합니다.");
       try {
-        const engine = await create(MODEL_ID, "Qwen3 1.7B");
-        engineRef.current = engine; setActiveModel("Qwen3 1.7B · 추론 모드"); setReady(true); setProgress(100);
+        const engine = await create(MODEL_ID, "Qwen3 0.6B");
+        engineRef.current = engine; setActiveModel("Qwen3 0.6B · 저메모리 추론 모드"); setReady(true); setProgress(100);
         setStatus("준비 완료 · 추론 모드 활성화 · 문맥 2K · 기기 내 실행");
       } catch (primaryError) {
         setStatus("기기 메모리 여유가 부족해 저용량 Qwen3 모델로 전환합니다…");
@@ -120,7 +120,7 @@ export default function CaebotPage() {
     updateMessages(chatId, next); setPrompt(""); setBusy(true); setError("");
     try {
       const system = "당신은 캐봇, 창작과 학습을 돕는 한국어 추론형 AI다. 복잡한 질문은 목표와 조건을 파악하고, 여러 접근법을 비교한 뒤 근거가 있는 결론과 실행 단계를 구조화해 답하라. 내부 추론 원문을 노출하지 말고 핵심 근거·가정·결론만 설명하라. 아이디어 발상, 세계관 정리, 캐릭터 설계, 시놉시스, 대본, 장면 분할, 스토리보드, 이미지·영상 프롬프트, 작품 소개와 제작 계획을 돕는다. 공식 설정과 제안을 구분하고 모르는 사실은 지어내지 않는다. 필요한 정보가 부족하면 핵심 질문 하나를 한다. 저작권을 존중하고 특정 생존 작가나 스튜디오의 고유 스타일 복제 대신 일반적인 시각적 특징으로 제안한다. 미성년자에게 안전하고 연령에 적합하게 답한다.\\n\\n[창작 세계관 자료]\\n" + (lore.trim() || "아직 제공된 공식 세계관 자료가 없다.") + (attachmentText ? "\\n\\n[첨부 자료: " + attachmentName + "]\\n" + attachmentText : "");
-      const response = await engineRef.current.chat.completions.create({ messages: [{ role: "system", content: system }, ...next.slice(-12).map((item) => ({ role: item.role, content: item.content }))], temperature: 0.6, top_p: 0.95, max_tokens: 768, extra_body: { enable_thinking: true } });
+      const response = await engineRef.current.chat.completions.create({ messages: [{ role: "system", content: system }, ...next.slice(-12).map((item) => ({ role: item.role, content: item.content }))], temperature: 0.6, top_p: 0.95, max_tokens: 384, extra_body: { enable_thinking: true } });
       const answer = response.choices[0]?.message?.content;
       const finalAnswer = typeof answer === "string" ? (answer.includes("</think>") ? answer.slice(answer.lastIndexOf("</think>") + "</think>".length).trim() : answer.trim()) : "";
       updateMessages(chatId, [...next, { role: "assistant", content: finalAnswer || "답변을 생성하지 못했어요. 다시 시도해 주세요.", createdAt: Date.now() }]);
@@ -131,17 +131,14 @@ export default function CaebotPage() {
         engineRef.current = null; setReady(false); setProgress(0);
         setStatus("GPU 세션을 해제하고 저용량 추론 모델로 자동 복구하는 중입니다…");
         try { await failedEngine?.unload(); } catch { /* lost GPU session */ }
+        await new Promise((resolve) => setTimeout(resolve, 1500));
         try {
           const webllm = await import("@mlc-ai/web-llm");
           const fallback = new webllm.MLCEngine({ initProgressCallback: (report) => { setProgress(Math.round((report.progress ?? 0) * 100)); setStatus(report.text || "저용량 모델 복구 중…"); } });
           await fallback.reload(FALLBACK_MODEL_ID, { context_window_size: 1024, temperature: 0.6, top_p: 0.95 });
           engineRef.current = fallback; setActiveModel("Qwen3 0.6B · 자동 복구"); setReady(true); setProgress(100);
           setStatus("GPU 세션 복구 완료 · 저용량 Qwen3 모델로 질문을 다시 처리합니다.");
-          const retry = await fallback.chat.completions.create({ messages: [{ role: "system", content: "복잡한 질문은 핵심 조건을 분석하고 근거와 결론을 구조화해 한국어로 답하라. 내부 추론 원문은 공개하지 말라. 창작 보조 AI로서 정확하고 연령에 적합하게 답하라." }, ...next.slice(-6).map((item) => ({ role: item.role, content: item.content }))], temperature: 0.6, top_p: 0.95, max_tokens: 512, extra_body: { enable_thinking: true } });
-          const recovered = retry.choices[0]?.message?.content;
-          const recoveredText = typeof recovered === "string" ? (recovered.includes("</think>") ? recovered.slice(recovered.lastIndexOf("</think>") + "</think>".length).trim() : recovered.trim()) : "";
-          updateMessages(chatId, [...next, { role: "assistant", content: recoveredText || "저용량 모델로 복구했지만 이번 답변은 생성되지 않았습니다. 다시 질문해 주세요.", createdAt: Date.now() }]);
-          setError("GPU 오류를 감지해 저용량 모델로 자동 전환했습니다. 이어서 대화를 계속할 수 있습니다.");
+          setError("GPU 세션을 새로 열었습니다. 오류가 발생한 질문은 전송되지 않았으니 같은 질문을 다시 보내 주세요.");
         } catch (recoveryError) {
           const recoveryMessage = recoveryError instanceof Error ? recoveryError.message : String(recoveryError);
           setStatus("GPU 세션을 복구하지 못했습니다. 페이지 새로고침 후 저용량 모델로 시작해 주세요.");
