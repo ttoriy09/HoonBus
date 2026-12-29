@@ -113,9 +113,9 @@ export default function CaebotPage() {
   return (
     <main className="caebot-page caebot-workspace">
       <header className="caebot-header">
-        <Link href="/chatbot/about/" className="caebot-back">캐봇 소개</Link>
-        <div className="caebot-brand-lockup"><span className="caebot-brand-mark">✦</span><div><span className="caebot-eyebrow">CREATIVE AI WORKSPACE</span><h1>CAEBOT <small>창작 AI 스튜디오</small></h1><p>대화에서 기획으로, 아이디어에서 영상으로</p></div></div>
-        <nav className="caebot-service-nav"><Link href="/frame-studio/">프레임 투 비디오</Link><Link href="/updates/">업데이트 로그</Link></nav>
+        <Link href="/" className="caebot-back">← 훈버스로 나가기</Link>
+        <div className="caebot-brand-lockup"><span className="caebot-brand-mark">✦</span><div><span className="caebot-eyebrow">CREATIVE AI WORKSPACE</span><h1>CAEBOT <small>창작 AI 스튜디오</small></h1><p>사용자 편의성 · 비용 걱정 없는 창작 환경</p></div></div>
+        <nav className="caebot-service-nav"><Link href="/chatbot/about/">서비스 소개</Link><Link href="/frame-studio/">프레임 투 비디오</Link><Link href="/updates/">업데이트 로그</Link><Link href="/" className="caebot-home-link">훈버스 홈 ↗</Link></nav>
       </header>
       <section className="caebot-shell">
         <aside className={"caebot-sidebar " + (showHistory ? "is-open" : "")}>
@@ -142,7 +142,7 @@ export default function CaebotPage() {
           </form>
           {attachmentName && <div className="caebot-attachment">첨부 자료: {attachmentName}<button type="button" onClick={() => { setAttachmentName(""); setAttachmentText(""); }}>삭제</button></div>}
           {error && <p className="caebot-error">{error}</p>}
-          <div className="caebot-input-note">대화는 현재 브라우저의 이 기기에 저장됩니다. 모델 추론은 기기에서 실행되며, 첨부 파일은 서버로 업로드하지 않습니다.</div>
+          <div className="caebot-input-note">사용자 편의성을 위하여! 비용 걱정 없는 창작 환경 구축! · AI 추론과 파일 처리는 사용자 기기에서 실행됩니다.</div>
         </section>
         <aside className="caebot-tools-panel">
           <div><span className="caebot-eyebrow">CREATOR TOOLS</span><h2>창작 도구</h2><p>대화를 실제 제작 단계로 이어가세요.</p></div>
