@@ -167,7 +167,7 @@ export const reviewCreatorUpload = onCall(
 
 // Public, crawlable work detail pages. Firebase Hosting rewrites /work/** here.
 export const workPage = onRequest({ region: "asia-northeast3", timeoutSeconds: 30, memory: "256MiB" }, async (req, res) => {
-  const rawId = req.path.replace(/^\\/work\\/?/, "").split("/")[0] ?? "";
+  const rawId = req.path.split("/").filter(Boolean)[1] ?? "";
   let workId = "";
   try { workId = decodeURIComponent(rawId); } catch { res.status(400).send("잘못된 작품 주소입니다."); return; }
   if (!workId || workId.length > 150 || workId.includes("/")) { res.status(404).send("작품을 찾을 수 없습니다."); return; }
@@ -184,7 +184,7 @@ export const workPage = onRequest({ region: "asia-northeast3", timeoutSeconds: 3
     const categoryNames: Record<string, string> = { anime: "창작 애니메이션", movie: "창작 영화", book: "PDF 도서", music: "창작 음악", short: "숏카 영상" };
     const category = categoryNames[String(work.category)] ?? "창작 작품";
     const canonical = "https://hooniverse-6dc53-22025.web.app/work/" + encodeURIComponent(workId) + "/";
-    const candidateImage = typeof work.thumbnailURL === "string" && /^https:\\/\\//i.test(work.thumbnailURL) ? work.thumbnailURL : "https://hooniverse-6dc53-22025.web.app/og-image.svg";
+    const candidateImage = typeof work.thumbnailURL === "string" && work.thumbnailURL.startsWith("https://") ? work.thumbnailURL : "https://hooniverse-6dc53-22025.web.app/og-image.svg";
     const robots = visibility === "public" ? "index,follow,max-image-preview:large" : "noindex,nofollow";
     const safeTitle = escapeHtml(title + " | 훈버스 HOONVERSE");
     const safeDescription = escapeHtml(description || (channelName + " 채널의 " + category));
