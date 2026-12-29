@@ -21,7 +21,7 @@ pinned: false
 - 기본 제한: IP당 분당 2회
 - 환경 변수:
   - `HOONVERSE_IMAGE_MODEL`: 사용할 Diffusers 모델 ID
-  - `HOONVERSE_IMAGE_API_KEY`: 설정한 경우 Bearer 인증 필수
+  - `HOONVERSE_IMAGE_API_KEY`: 필수 · Bearer 인증 키 (미설정 시 생성 요청은 차단됨)
 
 요청 예시:
 
