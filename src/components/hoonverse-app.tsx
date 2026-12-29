@@ -25,6 +25,7 @@ import { auth, db, storage, functions } from "@/lib/firebase";
 import { chooseThumbnailWithAI, reviewUploadWithAI } from "@/lib/firebase-ai";
 import { httpsCallable } from "firebase/functions";
 import HoonverseVideoPlayer from "@/components/hoonverse-video-player";
+import HoonverseMusicPlayer from "@/components/hoonverse-music-player";
 const HoonversePdfReader = dynamic(() => import("@/components/hoonverse-pdf-reader"), { ssr: false, loading: () => <div className="hv-pdf-loading">웹툰형 도서 뷰어를 준비하고 있습니다…</div> });
 
 type MembershipTier = { id: string; name: string; price: number; description: string };
@@ -1214,7 +1215,7 @@ export function HoonverseApp() {
         <div className="hv-player">
           {selected.youtubeId ? <div className="hv-embed-frame"><iframe src={`https://www.youtube-nocookie.com/embed/${selected.youtubeId}?rel=0&modestbranding=1`} title={selected.title} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowFullScreen /> </div> :
             selected.fileType === "application/pdf" ? <HoonversePdfReader src={selected.fileUrl ?? ""} storagePath={selected.storagePath} title={selected.title} /> :
-            selected.category === "music" ? <div className="hv-music-player"><div className="hv-music-still">{selected.thumbnailURL ? <img src={selected.thumbnailURL} alt={selected.title + " 스틸컷"} /> : <div aria-label="음악 스틸컷 없음">♫</div>}</div><div className="hv-music-controls"><b>{selected.title}</b><audio src={selected.fileUrl} controls preload="metadata" /></div></div> :
+            selected.category === "music" ? <HoonverseMusicPlayer src={selected.fileUrl ?? ""} title={selected.title} cover={selected.thumbnailURL} /> :
             selected.fileUrl ? <HoonverseVideoPlayer src={selected.fileUrl} title={selected.title} poster={selected.thumbnailURL} recommendations={works.filter(work=>work.id!==selected.id&&work.published===true&&work.visibility==="public"&&(work.category==="anime"||work.category==="movie")&&Boolean(work.fileUrl)&&(!kidsMode||(work.kidsSafe===true&&work.moderationStatus==="approved"))).sort((x,y)=>Number(y.viewsCount??0)-Number(x.viewsCount??0)).slice(0,4)} onSelectRecommendation={(id)=>{const next=works.find(work=>work.id===id);if(next)setSelected(next);}} onBrowse={()=>{setSelected(null);setTab("home");}} /> :
             <div className="hv-player-empty">재생할 영상 파일이 연결되어 있지 않습니다.</div>}
         </div>
