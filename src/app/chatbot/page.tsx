@@ -1,18 +1,24 @@
 "use client";
-
-import { useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { ChangeEvent, FormEvent } from "react";
 import type { MLCEngine } from "@mlc-ai/web-llm";
 
-type ChatMessage = { role: "user" | "assistant"; content: string };
+type ChatMessage = { role: "user" | "assistant"; content: string; createdAt: number };
+type Conversation = { id: string; title: string; messages: ChatMessage[]; updatedAt: number };
+const STORAGE_KEY = "caebot-conversations-v2";
 const MODEL_ID = "Qwen2.5-0.5B-Instruct-q4f16_1-MLC";
+const welcome = "안녕하세요! 창작을 돕는 캐봇입니다. 세계관 설정, 캐릭터, 시놉시스, 대본, 장면 구성과 이미지 프롬프트를 함께 정리해 볼 수 있어요. 공식 설정과 새롭게 제안하는 아이디어는 구분해서 답할게요.";
+function makeConversation(): Conversation {
+  return { id: "chat-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7), title: "새 창작 대화", messages: [{ role: "assistant", content: welcome, createdAt: Date.now() }], updatedAt: Date.now() };
+}
 
 export default function CaebotPage() {
   const engineRef = useRef<MLCEngine | null>(null);
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    { role: "assistant", content: "안녕하세요! 저는 훈버스의 창작 세계관 대화 도우미 캐봇이에요. 세계관 설정이나 작품 속 인물·사건을 알려주시면 그 내용을 바탕으로 함께 이야기할게요. 아직 제공되지 않은 공식 설정은 사실처럼 만들지 않을게요." }
-  ]);
+  const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [activeId, setActiveId] = useState("");
+  const [loaded, setLoaded] = useState(false);
   const [lore, setLore] = useState("");
   const [prompt, setPrompt] = useState("");
   const [status, setStatus] = useState("모델 미실행 · 기기에서 AI를 시작해 주세요.");
@@ -22,122 +28,132 @@ export default function CaebotPage() {
   const [error, setError] = useState("");
   const [attachmentName, setAttachmentName] = useState("");
   const [attachmentText, setAttachmentText] = useState("");
+  const [showHistory, setShowHistory] = useState(false);
 
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      const saved = raw ? JSON.parse(raw) as Conversation[] : [];
+      if (Array.isArray(saved) && saved.length) { setConversations(saved); setActiveId(saved[0].id); }
+      else { const first = makeConversation(); setConversations([first]); setActiveId(first.id); }
+    } catch { const first = makeConversation(); setConversations([first]); setActiveId(first.id); }
+    setLoaded(true);
+  }, []);
+  useEffect(() => { if (loaded) localStorage.setItem(STORAGE_KEY, JSON.stringify(conversations.slice(0, 80))); }, [conversations, loaded]);
+  const active = useMemo(() => conversations.find((item) => item.id === activeId) ?? conversations[0], [conversations, activeId]);
+  const messages = active?.messages ?? [];
+  useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [messages.length, busy]);
+
+  function updateMessages(id: string, next: ChatMessage[]) {
+    setConversations((items) => items.map((item) => item.id === id ? { ...item, messages: next, title: item.title === "새 창작 대화" && next.some((m) => m.role === "user") ? (next.find((m) => m.role === "user")?.content.slice(0, 28) ?? item.title) : item.title, updatedAt: Date.now() } : item).sort((a, b) => b.updatedAt - a.updatedAt));
+  }
+  function newConversation() {
+    const next = makeConversation(); setConversations((items) => [next, ...items]); setActiveId(next.id);
+    setPrompt(""); setError(""); setAttachmentName(""); setAttachmentText(""); setShowHistory(false);
+  }
+  function deleteConversation(id: string) {
+    const remaining = conversations.filter((item) => item.id !== id);
+    if (!remaining.length) { const next = makeConversation(); setConversations([next]); setActiveId(next.id); }
+    else { setConversations(remaining); if (activeId === id) setActiveId(remaining[0].id); }
+  }
   async function startLocalModel() {
     if (busy || ready) return;
     setBusy(true); setError(""); setStatus("브라우저의 WebGPU 지원을 확인하고 있습니다…");
     try {
-      if (!("gpu" in navigator)) throw new Error("이 브라우저 또는 기기는 WebGPU를 지원하지 않습니다. 최신 Chrome과 WebGPU 지원 기기에서 이용해 주세요.");
-      setStatus("무료 오픈소스 모델을 기기에 준비하고 있습니다. 첫 실행에는 모델 다운로드와 저장 공간이 필요합니다.");
+      if (!("gpu" in navigator)) throw new Error("이 브라우저 또는 기기는 WebGPU를 지원하지 않습니다. 최신 Chrome과 호환 기기에서 이용해 주세요.");
+      setStatus("오픈소스 언어 모델을 기기에 준비하고 있습니다. 첫 실행에는 모델 다운로드와 저장 공간이 필요합니다.");
       const webllm = await import("@mlc-ai/web-llm");
-      const engine = await webllm.CreateMLCEngine(MODEL_ID, {
-        initProgressCallback: (report) => {
-          setProgress(Math.round((report.progress ?? 0) * 100));
-          setStatus(report.text || "기기에서 모델을 준비하고 있습니다…");
-        }
-      });
-      engineRef.current = engine;
-      setReady(true); setProgress(100); setStatus("준비 완료 · 대화 내용은 이 브라우저에서 처리됩니다.");
-    } catch (cause) {
-      const message = cause instanceof Error ? cause.message : String(cause);
-      setError(message); setStatus("모델을 시작하지 못했습니다.");
-    } finally { setBusy(false); }
+      const engine = await webllm.CreateMLCEngine(MODEL_ID, { initProgressCallback: (report) => { setProgress(Math.round((report.progress ?? 0) * 100)); setStatus(report.text || "기기에서 모델을 준비하고 있습니다…"); } });
+      engineRef.current = engine; setReady(true); setProgress(100); setStatus("준비 완료 · 언어 모델 추론은 이 기기에서 실행됩니다.");
+    } catch (cause) { const message = cause instanceof Error ? cause.message : String(cause); setError(message); setStatus("모델을 시작하지 못했습니다."); }
+    finally { setBusy(false); }
   }
-
   async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    if (file.size > 67 * 1024 * 1024) {
-      setError("첨부 파일은 67MB 이하만 업로드할 수 있습니다.");
-      event.target.value = "";
-      return;
-    }
+    const file = event.target.files?.[0]; if (!file) return;
+    if (file.size > 67 * 1024 * 1024) { setError("첨부 파일은 67MB 이하만 선택할 수 있습니다."); event.target.value = ""; return; }
     const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
     const supported = isPdf || /(text\/|application\/json|application\/xml)/i.test(file.type) || /\.(txt|md|csv|json|xml)$/i.test(file.name);
-    if (!supported) {
-      setError("현재는 PDF, TXT, MD, CSV, JSON, XML 파일을 지원합니다.");
-      event.target.value = "";
-      return;
-    }
+    if (!supported) { setError("현재는 PDF, TXT, MD, CSV, JSON, XML 파일을 지원합니다."); event.target.value = ""; return; }
     try {
       let content = "";
       if (isPdf) {
         const { pdfjs } = await import("react-pdf");
-        pdfjs.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
+        pdfjs.GlobalWorkerOptions.workerSrc = "https://unpkg.com/pdfjs-dist@" + pdfjs.version + "/build/pdf.worker.min.mjs";
         const document = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
-        const pages = Math.min(document.numPages, 30);
-        const extracted: string[] = [];
-        for (let pageNo = 1; pageNo <= pages; pageNo++) {
-          const page = await document.getPage(pageNo);
-          const textContent = await page.getTextContent();
-          extracted.push(textContent.items.map((item) => "str" in item ? item.str : "").join(" "));
-        }
-        content = extracted.join("\n");
-        if (document.numPages > pages) setError("PDF의 처음 30페이지만 읽었습니다.");
-      } else {
-        content = await file.text();
-      }
-      setAttachmentName(file.name);
-      setAttachmentText(content.slice(0, 80000));
-      if (content.length > 80000) setError("파일 내용이 길어 앞부분 80,000자만 대화에 첨부했습니다.");
-    } catch {
-      setError("파일을 읽지 못했습니다. 암호화된 PDF 또는 손상된 파일인지 확인해 주세요.");
-    }
+        const pages = Math.min(document.numPages, 30); const extracted: string[] = [];
+        for (let pageNo = 1; pageNo <= pages; pageNo++) { const page = await document.getPage(pageNo); const textContent = await page.getTextContent(); extracted.push(textContent.items.map((item) => "str" in item ? item.str : "").join(" ")); }
+        content = extracted.join("\n"); if (document.numPages > pages) setError("PDF의 처음 30페이지만 읽었습니다.");
+      } else content = await file.text();
+      setAttachmentName(file.name); setAttachmentText(content.slice(0, 80000));
+      if (content.length > 80000) setError("파일 내용이 길어 앞부분 80,000자만 첨부 문맥에 사용합니다.");
+    } catch { setError("파일을 읽지 못했습니다. 암호화된 PDF 또는 손상된 파일인지 확인해 주세요."); }
+    event.target.value = "";
   }
-
   async function sendMessage(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const text = prompt.trim();
-    if (!text || !engineRef.current || busy) return;
-    const next = [...messages, { role: "user" as const, content: text }];
-    setMessages(next); setPrompt(""); setBusy(true); setError("");
+    event.preventDefault(); const text = prompt.trim();
+    if (!text || !engineRef.current || busy || !active) return;
+    const chatId = active.id; const next = [...active.messages, { role: "user" as const, content: text, createdAt: Date.now() }];
+    updateMessages(chatId, next); setPrompt(""); setBusy(true); setError("");
     try {
-      const system = "당신은 훈버스의 창작 세계관 대화 도우미 캐봇이다. 한국어로 친절하고 명료하게 답한다. 공식 세계관 정보는 사용자가 제공한 설정 자료만 근거로 삼는다. 설정이 없거나 불명확하면 추측하지 말고 질문한다. 사용자가 제공한 세계관 문서와 설정을 요약·확장할 때 원문과 창작 제안을 구분한다. 미성년자에게 안전하고 연령에 적합한 답변을 한다.\n\n[사용자가 제공한 세계관 자료]\n" + (lore.trim() || "아직 제공된 공식 세계관 자료가 없다. 공식 설정을 임의로 만들어내지 말 것.") + (attachmentText ? "\n\n[첨부 파일: " + attachmentName + "]\n" + attachmentText : "");
-      const response = await engineRef.current.chat.completions.create({
-        messages: [
-          { role: "system", content: system },
-          ...next.slice(-12).map((item) => ({ role: item.role, content: item.content }))
-        ],
-        temperature: 0.7,
-        max_tokens: 512
-      });
+      const system = "당신은 캐봇, 창작자를 돕는 한국어 창작 보조 AI다. 아이디어 발상, 세계관 정리, 캐릭터 설계, 시놉시스, 대본, 장면 분할, 스토리보드 설명, 이미지·영상 생성 프롬프트, 작품 소개문과 제작 계획을 도와라. 공식 설정과 창작 제안을 명확히 구분하고, 사용자가 제공하지 않은 정본 설정을 사실처럼 만들지 말라. 필요한 정보가 부족하면 짧게 질문하라. 저작권을 존중하고 특정 생존 작가나 스튜디오의 고유 스타일 복제를 요청받으면 일반적인 시각적 특징으로 바꾸어 제안하라. 미성년자에게 안전하고 연령에 적합하게 답하라.\n\n[창작 세계관 자료]\n" + (lore.trim() || "아직 제공된 공식 세계관 자료가 없다.") + (attachmentText ? "\n\n[첨부 자료: " + attachmentName + "]\n" + attachmentText : "");
+      const response = await engineRef.current.chat.completions.create({ messages: [{ role: "system", content: system }, ...next.slice(-14).map((item) => ({ role: item.role, content: item.content }))], temperature: 0.75, max_tokens: 768 });
       const answer = response.choices[0]?.message?.content;
-      setMessages((items) => [...items, { role: "assistant", content: typeof answer === "string" ? answer : "답변을 생성하지 못했어요. 다시 시도해 주세요." }]);
-    } catch (cause) {
-      const message = cause instanceof Error ? cause.message : String(cause);
-      setError("답변 생성 중 오류가 발생했습니다: " + message);
-    } finally { setBusy(false); }
+      updateMessages(chatId, [...next, { role: "assistant", content: typeof answer === "string" ? answer : "답변을 생성하지 못했어요. 다시 시도해 주세요.", createdAt: Date.now() }]);
+    } catch (cause) { const message = cause instanceof Error ? cause.message : String(cause); setError("답변 생성 중 오류가 발생했습니다: " + message); }
+    finally { setBusy(false); }
   }
+  function exportConversation() {
+    if (!active) return;
+    const body = active.messages.map((m) => (m.role === "user" ? "사용자\n" : "캐봇\n") + m.content).join("\n\n");
+    const blob = new Blob([body], { type: "text/plain;charset=utf-8" }); const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a"); anchor.href = url; anchor.download = (active.title.replace(/[\\/:*?"<>|]/g, "_") || "caebot-chat") + ".txt"; anchor.click(); URL.revokeObjectURL(url);
+  }
+  const shortcuts = ["새 애니메이션 시놉시스 만들기", "주요 캐릭터 3명 설계하기", "대본을 장면별로 나누기"];
 
   return (
-    <main className="caebot-page">
+    <main className="caebot-page caebot-workspace">
       <header className="caebot-header">
-        <Link href="/" className="caebot-back">← 훈버스로</Link>
-        <div><span className="caebot-eyebrow">HOONVERSE CREATIVE UNIVERSE AI</span><h1>✦ 캐봇 <small>CAEBOT</small></h1><p>창작 세계관을 함께 탐험하는 기기 로컬 AI 대화 서비스</p></div>
-        <span className="caebot-local-tag">기기 내 실행 · 무료 오픈소스</span><Link className="caebot-about-link" href="/chatbot/about/">캐봇 소개 ↗</Link>
+        <Link href="/chatbot/about/" className="caebot-back">캐봇 소개</Link>
+        <div className="caebot-brand-lockup"><span className="caebot-brand-mark">✦</span><div><span className="caebot-eyebrow">CREATIVE AI WORKSPACE</span><h1>CAEBOT <small>창작 AI 스튜디오</small></h1><p>대화에서 기획으로, 아이디어에서 영상으로</p></div></div>
+        <nav className="caebot-service-nav"><Link href="/frame-studio/">프레임 투 비디오</Link><Link href="/updates/">업데이트 로그</Link></nav>
       </header>
-      <section className="caebot-layout">
-        <aside className="caebot-settings">
-          <h2>세계관 자료</h2>
-          <p>대화에 참고할 작품 소개, 인물, 장소, 사건 설정을 입력하세요. 입력한 자료는 서버로 전송하지 않고 이 페이지의 대화 프롬프트에만 사용됩니다.</p>
-          <textarea value={lore} onChange={(event) => setLore(event.target.value)} placeholder="예: 세계관 이름, 주요 인물, 배경, 공식 설정…" rows={9}/>
-          <div className="caebot-model-card"><b>로컬 모델</b><span>Qwen2.5 0.5B · 4-bit</span><small>WebLLM / WebGPU</small></div>
-          <button className="caebot-start" type="button" onClick={startLocalModel} disabled={busy || ready}>{ready ? "모델 실행 중" : busy ? "준비 중…" : "기기에서 AI 시작"}</button>
-          <div className="caebot-progress"><span style={{ width: progress + "%" }}/></div>
-          <small className="caebot-status">{status}</small>
-          {error && <p className="caebot-error">{error}</p>}
-          <p className="caebot-disclaimer">첫 실행에는 모델 파일 다운로드가 필요하며 기기 성능·저장 공간·WebGPU 지원 여부에 따라 실행되지 않을 수 있습니다. 대화는 계정이나 서버로 저장되지 않습니다.</p>
+      <section className="caebot-shell">
+        <aside className={"caebot-sidebar " + (showHistory ? "is-open" : "")}>
+          <button className="caebot-new-chat" onClick={newConversation}>＋ 새 창작 대화</button>
+          <div className="caebot-history-heading"><b>대화 기록</b><span>{conversations.length}</span></div>
+          <div className="caebot-history-list">{conversations.map((item) => <div className={"caebot-history-item " + (item.id === activeId ? "active" : "")} key={item.id}>
+            <button onClick={() => { setActiveId(item.id); setShowHistory(false); }}><b>{item.title}</b><small>{new Date(item.updatedAt).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}</small></button>
+            <button className="caebot-delete-chat" aria-label="대화 삭제" onClick={() => deleteConversation(item.id)}>×</button>
+          </div>)}</div>
+          <div className="caebot-sidebar-bottom"><span>이 기기에 자동 저장</span><small>브라우저 데이터 삭제 시 기록도 삭제됩니다.</small></div>
         </aside>
-        <section className="caebot-chat">
-          <div className="caebot-chat-title"><div><b>캐봇과 대화</b><small>{ready ? "● 로컬 AI 연결됨" : "○ 모델 시작 전"}</small></div><div className="caebot-chat-actions"><span className="caebot-history-soon">대화 내역 기록 · 출시 예정</span><button type="button" onClick={() => setMessages([{role:"assistant",content:"새 대화를 시작할게요. 세계관 자료를 바탕으로 질문해 주세요."}])}>대화 초기화</button></div></div>
+        <section className="caebot-main-chat">
+          <div className="caebot-chat-toolbar"><button className="caebot-mobile-history" onClick={() => setShowHistory(!showHistory)}>☰ 기록</button><div><b>{active?.title ?? "새 창작 대화"}</b><small>{ready ? "● 기기 내 AI 실행 중" : "○ AI 시작 전"}</small></div><button onClick={exportConversation} disabled={!active}>대화 내보내기 ↓</button></div>
           <div className="caebot-messages">
-            {messages.map((message, index) => <article className={"caebot-message " + message.role} key={index}><b>{message.role === "assistant" ? "✦ 캐봇" : "나"}</b><p>{message.content}</p></article>)}
-            {busy && ready && <div className="caebot-thinking">캐봇이 기기에서 답변을 만들고 있어요…</div>}
+            {!ready && <div className="caebot-model-welcome"><span>✦</span><h2>창작의 다음 장면을 함께 설계해요.</h2><p>먼저 기기에서 오픈소스 AI 모델을 실행하면 대화와 창작 도구를 사용할 수 있습니다.</p><button className="caebot-start" onClick={startLocalModel} disabled={busy}>{busy ? "모델 준비 중…" : "기기에서 AI 시작"}</button><div className="caebot-progress"><span style={{ width: progress + "%" }}/></div><small>{status}</small></div>}
+            {messages.map((message, index) => <article className={"caebot-message " + message.role} key={activeId + "-" + index}><b>{message.role === "assistant" ? "✦ CAEBOT" : "나"}</b><p>{message.content}</p></article>)}
+            {busy && ready && <div className="caebot-thinking">캐봇이 창작 아이디어를 정리하고 있어요…</div>}<div ref={messagesEndRef}/>
           </div>
-          <form className="caebot-input" onSubmit={sendMessage}><label className="caebot-file-button" title="텍스트 파일 첨부">＋<input type="file" accept=".pdf,.txt,.md,.csv,.json,.xml,application/pdf,text/plain,text/markdown,text/csv,application/json,application/xml" onChange={handleFileChange} /></label><textarea value={prompt} onChange={(event) => setPrompt(event.target.value)} placeholder={ready ? "세계관에 관해 질문해 보세요…" : "먼저 기기에서 AI를 시작해 주세요."} rows={2} disabled={!ready || busy}/><button type="submit" disabled={!ready || busy || !prompt.trim()} aria-label="메시지 전송">↑</button></form>{attachmentName && <div className="caebot-attachment">첨부됨: {attachmentName} <button type="button" onClick={() => {setAttachmentName("");setAttachmentText("");}}>삭제</button></div>}
+          {!ready && <div className="caebot-shortcuts">{shortcuts.map((item) => <span key={item}>{item}</span>)}</div>}
+          <form className="caebot-input" onSubmit={sendMessage}>
+            <label className="caebot-file-button" title="PDF 또는 텍스트 자료 첨부">＋<input type="file" accept=".pdf,.txt,.md,.csv,.json,.xml,application/pdf,text/plain,text/markdown,text/csv,application/json,application/xml" onChange={handleFileChange}/></label>
+            <textarea value={prompt} onChange={(event) => setPrompt(event.target.value)} placeholder={ready ? "아이디어, 대본, 캐릭터, 장면에 대해 물어보세요…" : "AI 모델을 먼저 실행해 주세요."} rows={2} disabled={!ready || busy}/>
+            <button type="submit" disabled={!ready || busy || !prompt.trim()} aria-label="메시지 전송">↑</button>
+          </form>
+          {attachmentName && <div className="caebot-attachment">첨부 자료: {attachmentName}<button type="button" onClick={() => { setAttachmentName(""); setAttachmentText(""); }}>삭제</button></div>}
+          {error && <p className="caebot-error">{error}</p>}
+          <div className="caebot-input-note">대화는 현재 브라우저의 이 기기에 저장됩니다. 모델 추론은 기기에서 실행되며, 첨부 파일은 서버로 업로드하지 않습니다.</div>
         </section>
+        <aside className="caebot-tools-panel">
+          <div><span className="caebot-eyebrow">CREATOR TOOLS</span><h2>창작 도구</h2><p>대화를 실제 제작 단계로 이어가세요.</p></div>
+          <Link href="/frame-studio/" className="caebot-tool-card"><span>▧</span><b>이미지 2장으로 영상 만들기</b><small>RIFE AI 프레임 보간 · 기기 내 실행</small></Link>
+          <button className="caebot-tool-card" onClick={() => setPrompt("내 작품을 위한 세계관 바이블을 구성해 줘. 배경, 규칙, 역사, 주요 장소, 인물 관계를 표로 정리해 줘.")}><span>◇</span><b>세계관 설계</b><small>설정과 인물 관계 정리</small></button>
+          <button className="caebot-tool-card" onClick={() => setPrompt("내 아이디어를 3막 구조의 시놉시스와 주요 장면 목록으로 발전시켜 줘.")}><span>▤</span><b>스토리 기획</b><small>시놉시스와 장면 구성</small></button>
+          <button className="caebot-tool-card" onClick={() => setPrompt("아래 장면을 영상 제작용 스토리보드 표로 바꿔 줘. 컷 번호, 화면 구성, 인물 행동, 카메라, 배경, 대사, 길이를 포함해 줘.")}><span>▣</span><b>스토리보드 보조</b><small>컷·카메라·대사 정리</small></button>
+          <div className="caebot-model-card"><b>기기 내 언어 모델</b><span>Qwen2.5 0.5B · 4-bit</span><small>WebLLM / WebGPU</small><div className="caebot-progress"><span style={{ width: progress + "%" }}/></div><small>{status}</small></div>
+        </aside>
       </section>
-      <footer className="caebot-footer">훈버스 캐봇 · AI 응답은 참고용이며 공식 설정 및 작품의 정본 여부는 창작자가 확인해야 합니다.</footer>
+      <footer className="caebot-footer">CAEBOT · 독립 창작 AI 서비스 · AI 결과물은 창작자가 검토하고 확정해야 합니다.</footer>
     </main>
   );
 }
