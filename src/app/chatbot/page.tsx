@@ -62,7 +62,6 @@ export default function CaebotPage() {
   async function startLocalModel() {
     if (busy || ready) return;
     setBusy(true); setError(""); setStatus("WebGPU 지원과 기기 메모리를 확인하고 있습니다…");
-    const webllm = await import("@mlc-ai/web-llm");
     const create = async (modelId: string, label: string) => {
       const engine = new webllm.MLCEngine({
         initProgressCallback: (report) => {
@@ -74,6 +73,7 @@ export default function CaebotPage() {
       catch (cause) { try { await engine.unload(); } catch { /* release partial model */ } throw cause; }
     };
     try {
+      const webllm = await import("@mlc-ai/web-llm");
       if (!("gpu" in navigator)) throw new Error("이 브라우저 또는 기기는 WebGPU를 지원하지 않습니다. 최신 Chrome 계열 브라우저에서 다시 확인해 주세요.");
       setStatus("Qwen3 1.7B 추론 모델을 준비하고 있습니다. 첫 실행에는 모델 다운로드와 저장 공간이 필요합니다.");
       try {
