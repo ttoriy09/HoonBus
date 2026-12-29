@@ -69,8 +69,8 @@ export default function CaebotPage() {
           setStatus(report.text || label + " 모델을 기기에 준비하고 있습니다…");
         }
       });
-      await engine.reload(modelId, { context_window_size: modelId === FALLBACK_MODEL_ID ? 1024 : 2048, temperature: 0.6, top_p: 0.95 });
-      return engine;
+      try { await engine.reload(modelId, { context_window_size: modelId === FALLBACK_MODEL_ID ? 1024 : 2048, temperature: 0.6, top_p: 0.95 }); return engine; }
+      catch (cause) { try { await engine.unload(); } catch { /* release partial model */ } throw cause; }
     };
     try {
       if (!("gpu" in navigator)) throw new Error("이 브라우저 또는 기기는 WebGPU를 지원하지 않습니다. 최신 Chrome 계열 브라우저에서 다시 확인해 주세요.");
@@ -118,10 +118,11 @@ export default function CaebotPage() {
     const chatId = active.id; const next = [...active.messages, { role: "user" as const, content: text, createdAt: Date.now() }];
     updateMessages(chatId, next); setPrompt(""); setBusy(true); setError("");
     try {
-      const system = "당신은 캐봇, 창작자를 돕는 한국어 창작 보조 AI다. 아이디어 발상, 세계관 정리, 캐릭터 설계, 시놉시스, 대본, 장면 분할, 스토리보드 설명, 이미지·영상 생성 프롬프트, 작품 소개문과 제작 계획을 도와라. 공식 설정과 창작 제안을 명확히 구분하고, 사용자가 제공하지 않은 정본 설정을 사실처럼 만들지 말라. 필요한 정보가 부족하면 짧게 질문하라. 저작권을 존중하고 특정 생존 작가나 스튜디오의 고유 스타일 복제를 요청받으면 일반적인 시각적 특징으로 바꾸어 제안하라. 미성년자에게 안전하고 연령에 적합하게 답하라.\n\n[창작 세계관 자료]\n" + (lore.trim() || "아직 제공된 공식 세계관 자료가 없다.") + (attachmentText ? "\n\n[첨부 자료: " + attachmentName + "]\n" + attachmentText : "");
+      const system = "당신은 캐봇, 창작과 학습을 돕는 한국어 추론형 AI다. 복잡한 질문은 목표와 조건을 파악하고, 여러 접근법을 비교한 뒤 근거가 있는 결론과 실행 단계를 구조화해 답하라. 내부 추론 원문을 노출하지 말고 핵심 근거·가정·결론만 설명하라. 아이디어 발상, 세계관 정리, 캐릭터 설계, 시놉시스, 대본, 장면 분할, 스토리보드, 이미지·영상 프롬프트, 작품 소개와 제작 계획을 돕는다. 공식 설정과 제안을 구분하고 모르는 사실은 지어내지 않는다. 필요한 정보가 부족하면 핵심 질문 하나를 한다. 저작권을 존중하고 특정 생존 작가나 스튜디오의 고유 스타일 복제 대신 일반적인 시각적 특징으로 제안한다. 미성년자에게 안전하고 연령에 적합하게 답한다.\\n\\n[창작 세계관 자료]\\n" + (lore.trim() || "아직 제공된 공식 세계관 자료가 없다.") + (attachmentText ? "\\n\\n[첨부 자료: " + attachmentName + "]\\n" + attachmentText : "");
       const response = await engineRef.current.chat.completions.create({ messages: [{ role: "system", content: system }, ...next.slice(-12).map((item) => ({ role: item.role, content: item.content }))], temperature: 0.6, top_p: 0.95, max_tokens: 768, extra_body: { enable_thinking: true } });
       const answer = response.choices[0]?.message?.content;
-      updateMessages(chatId, [...next, { role: "assistant", content: typeof answer === "string" ? answer : "답변을 생성하지 못했어요. 다시 시도해 주세요.", createdAt: Date.now() }]);
+      const finalAnswer = typeof answer === "string" ? answer.replace(/<think>[\\s\\S]*?<\\/think>\\s*/g, "").trim() : "";
+      updateMessages(chatId, [...next, { role: "assistant", content: finalAnswer || "답변을 생성하지 못했어요. 다시 시도해 주세요.", createdAt: Date.now() }]);
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : String(cause);
       if (/mapAsync|GPUBuffer|device lost|device was lost/i.test(message)) {
