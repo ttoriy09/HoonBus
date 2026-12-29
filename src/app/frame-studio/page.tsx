@@ -130,7 +130,7 @@ export default function FrameStudioPage() {
   finally { setBusy(false); }
  }
  return <main className="caebot-page caebot-frame-page">
-  <header className="caebot-header"><Link href="/chatbot/" className="caebot-back">← 캐봇 작업실</Link><div className="caebot-brand-lockup"><span className="caebot-brand-mark">▧</span><div><span className="caebot-eyebrow">LOCAL AI VIDEO TOOL</span><h1>FRAME TO VIDEO <small>이미지 보간 작업실</small></h1><p>두 장의 이미지 사이를 AI 중간 프레임으로 연결합니다.</p></div></div><Link href="/updates/" className="caebot-about-link">업데이트 로그 ↗</Link></header>
+  <header className="caebot-header"><Link href="/" className="caebot-back">← 훈버스로 나가기</Link><div className="caebot-brand-lockup"><span className="caebot-brand-mark">▧</span><div><span className="caebot-eyebrow">LOCAL AI VIDEO TOOL</span><h1>FRAME TO VIDEO <small>이미지 보간 작업실</small></h1><p>두 장의 이미지 사이를 AI 중간 프레임으로 연결합니다.</p></div></div><nav className="caebot-service-nav"><Link href="/chatbot/">캐봇 채팅</Link><Link href="/updates/">업데이트 로그</Link><Link href="/">훈버스 홈 ↗</Link></nav></header>
   <section className="caebot-frame-content">
    <div className="caebot-frame-intro"><span className="caebot-eyebrow">RIFE 4.9 · ONNX RUNTIME WEB</span><h2>시작과 끝을 정하면,<br/><em>중간 움직임은 AI가 채웁니다.</em></h2><p>두 이미지의 인물·배경·구도가 서로 가까울수록 자연스러운 결과를 얻기 쉽습니다. 모든 프레임 추론과 영상 인코딩은 현재 브라우저에서 실행됩니다.</p></div>
    <div className="caebot-frame-upload-grid">
