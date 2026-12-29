@@ -17,17 +17,15 @@ function LazyPdfPage({ pageNumber, width, scale }: { pageNumber: number; width: 
 
   useEffect(() => {
     const element = pageRef.current;
-    if (!element || nearViewport) return;
+    if (!element) return;
     if (typeof IntersectionObserver === "undefined") { setNearViewport(true); return; }
     const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) {
-        setNearViewport(true);
-        observer.disconnect();
-      }
+      const entry = entries[0];
+      if (entry) setNearViewport(entry.isIntersecting);
     }, { rootMargin: "1200px 0px" });
     observer.observe(element);
     return () => observer.disconnect();
-  }, [nearViewport]);
+  }, []);
 
   const pageWidth = Math.min(width, 760) * scale;
   return (
