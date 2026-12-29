@@ -96,10 +96,23 @@ export default function CaebotPage() {
     updateMessages(chatId, next); setPrompt(""); setBusy(true); setError("");
     try {
       const system = "당신은 캐봇, 창작자를 돕는 한국어 창작 보조 AI다. 아이디어 발상, 세계관 정리, 캐릭터 설계, 시놉시스, 대본, 장면 분할, 스토리보드 설명, 이미지·영상 생성 프롬프트, 작품 소개문과 제작 계획을 도와라. 공식 설정과 창작 제안을 명확히 구분하고, 사용자가 제공하지 않은 정본 설정을 사실처럼 만들지 말라. 필요한 정보가 부족하면 짧게 질문하라. 저작권을 존중하고 특정 생존 작가나 스튜디오의 고유 스타일 복제를 요청받으면 일반적인 시각적 특징으로 바꾸어 제안하라. 미성년자에게 안전하고 연령에 적합하게 답하라.\n\n[창작 세계관 자료]\n" + (lore.trim() || "아직 제공된 공식 세계관 자료가 없다.") + (attachmentText ? "\n\n[첨부 자료: " + attachmentName + "]\n" + attachmentText : "");
-      const response = await engineRef.current.chat.completions.create({ messages: [{ role: "system", content: system }, ...next.slice(-14).map((item) => ({ role: item.role, content: item.content }))], temperature: 0.75, max_tokens: 768 });
+      const response = await engineRef.current.chat.completions.create({ messages: [{ role: "system", content: system }, ...next.slice(-8).map((item) => ({ role: item.role, content: item.content }))], temperature: 0.65, max_tokens: 384 });
       const answer = response.choices[0]?.message?.content;
       updateMessages(chatId, [...next, { role: "assistant", content: typeof answer === "string" ? answer : "답변을 생성하지 못했어요. 다시 시도해 주세요.", createdAt: Date.now() }]);
-    } catch (cause) { const message = cause instanceof Error ? cause.message : String(cause); setError("답변 생성 중 오류가 발생했습니다: " + message); }
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : String(cause);
+      if (/mapAsync|GPUBuffer|device lost|device was lost/i.test(message)) {
+        const failedEngine = engineRef.current;
+        engineRef.current = null;
+        setReady(false);
+        setProgress(0);
+        setStatus("GPU 메모리 작업이 중단되어 모델을 안전하게 초기화했습니다. 잠시 후 기기에서 AI를 다시 시작해 주세요.");
+        try { const unload = (failedEngine as unknown as { unload?: () => Promise<void> } | null)?.unload; if (unload) await unload.call(failedEngine); } catch { /* GPU context already released */ }
+        setError("기기의 WebGPU 버퍼 처리 중단이 감지되었습니다. 이전 GPU 세션을 폐기했습니다. 다른 앱과 브라우저 탭을 닫고, AI를 다시 시작한 뒤 짧은 질문으로 재시도해 주세요.");
+      } else {
+        setError("답변 생성 중 오류가 발생했습니다: " + message);
+      }
+    }
     finally { setBusy(false); }
   }
   function exportConversation() {
