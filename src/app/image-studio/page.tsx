@@ -49,6 +49,7 @@ export default function ImageStudioPage() {
   const [error, setError] = useState("");
   const [resultUrl, setResultUrl] = useState("");
   const [saved, setSaved] = useState(false);
+  const [executionMode, setExecutionMode] = useState<"local" | "colab">("local");
 
   useEffect(() => () => {
     if (referencePreview) URL.revokeObjectURL(referencePreview);
@@ -156,11 +157,22 @@ export default function ImageStudioPage() {
           <div className="image-studio-section-title"><span>02</span><div><b>참고 이미지</b><small>선택 사항 · 이미지 한 장 · 최대 12MB</small></div></div>
           <label className="image-studio-upload">＋ 참고 이미지 선택<input type="file" accept="image/png,image/jpeg,image/webp" onChange={event => chooseReference(event.target.files?.[0])}/></label>
           {referencePreview && <div className="image-studio-reference"><img src={referencePreview} alt="참고 이미지 미리보기"/><div><b>{referenceFile?.name}</b><button type="button" onClick={() => { setReferenceFile(null); setReferencePreview(""); }}>참고 이미지 제거</button></div></div>}
-          <div className="image-studio-section-title"><span>03</span><div><b>로컬 모델</b><small>오픈소스 · 서버 추론 없음</small></div></div>
-          <div className="image-studio-model"><b>Qwen Image 2.1 Turbo</b><span>모델 파일 약 9.3GB · WebGPU</span><p>첫 실행에 모델 파일을 다운로드합니다. 이미지와 프롬프트는 서버에 업로드하지 않습니다. 기기 GPU 메모리가 부족하면 실행되지 않을 수 있습니다.</p><button type="button" onClick={loadModel} disabled={busy || modelReady}>{busy && !modelReady ? "모델 준비 중…" : modelReady ? "모델 준비 완료" : "기기에 모델 준비"}</button></div>
-          <div className="image-studio-progress"><span style={{width: progress + "%"}}/></div><small className="image-studio-status">{status}</small>
-          {error && <p className="image-studio-error">{error}</p>}
-          <button className="image-studio-generate" type="button" onClick={generate} disabled={!modelReady || busy || !prompt.trim()}>{busy && modelReady ? "이미지 생성 중…" : "✦ 이미지 생성하기"}</button>
+          <div className="image-studio-section-title"><span>03</span><div><b>실행 환경 선택</b><small>비용이 발생하지 않는 두 가지 방식</small></div></div>
+          <div className="image-studio-mode-switch">
+            <button type="button" className={executionMode === "local" ? "active" : ""} onClick={() => { setExecutionMode("local"); setError(""); }}>내 기기에서 실행</button>
+            <button type="button" className={executionMode === "colab" ? "active" : ""} onClick={() => { setExecutionMode("colab"); setError(""); }}>Colab 무료 클라우드</button>
+          </div>
+          {executionMode === "local" ? <>
+            <div className="image-studio-model"><b>Qwen Image 2.1 Turbo</b><span>모델 파일 약 9.3GB · WebGPU</span><p>첫 실행에 대용량 모델을 내려받습니다. 생성은 기기에서 처리하며 서버 GPU 비용은 없습니다. 스마트폰은 메모리와 발열 때문에 매우 느리거나 실행되지 않을 수 있습니다.</p><button type="button" onClick={loadModel} disabled={busy || modelReady}>{busy && !modelReady ? "모델 준비 중…" : modelReady ? "모델 준비 완료" : "기기에 모델 준비"}</button></div>
+            <div className="image-studio-progress"><span style={{width: progress + "%"}}/></div><small className="image-studio-status">{status}</small>
+            {error && <p className="image-studio-error">{error}</p>}
+            <button className="image-studio-generate" type="button" onClick={generate} disabled={!modelReady || busy || !prompt.trim()}>{busy && modelReady ? "이미지 생성 중…" : "✦ 이미지 생성하기"}</button>
+          </> : <div className="image-studio-cloud">
+            <b>Google Colab 무료 런타임</b>
+            <p>Colab 노트북에서 오픈소스 Stable Diffusion Turbo 모델을 실행합니다. 사용 가능한 무료 GPU가 배정되면 기기보다 빠르게 생성할 수 있습니다. 무료 GPU는 항상 제공되는 것이 아니며 사용량·대기열·세션 제한이 있습니다.</p>
+            <a href="https://colab.research.google.com/github/ttoriy09/HoonBus/blob/feature/firebase-foundation/notebooks/hoonverse-free-colab-image-studio.ipynb" target="_blank" rel="noreferrer">무료 Colab 이미지 스튜디오 열기 ↗</a>
+            <small>Colab에서 실행을 승인한 뒤 프롬프트와 참고 이미지를 입력하세요. 생성된 이미지는 Colab 화면에서 내려받아 훈버스에 업로드하면 됩니다. 유료 런타임이나 결제 수단은 필요하지 않습니다.</small>
+          </div>}
         </div>
 
         <div className="image-studio-preview-panel">
