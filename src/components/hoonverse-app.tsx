@@ -242,7 +242,7 @@ export function HoonverseApp() {
   }, [user]);
 
   useEffect(() => {
-    const workFromLink = new URLSearchParams(window.location.search).get("work") || new URLSearchParams(window.location.search).get("id") || window.location.pathname.match(/^\\/work\\/([^/]+)\\/?$/)?.[1];
+    const workFromLink = new URLSearchParams(window.location.search).get("work") || new URLSearchParams(window.location.search).get("id") || window.location.pathname.match(/^\/work\/([^/]+)\/?$/)?.[1];
     if (!workFromLink || !db) return;
     let active = true;
     getDoc(doc(db,"works",workFromLink)).then((snap)=>{
