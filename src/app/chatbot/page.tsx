@@ -42,6 +42,7 @@ export default function CaebotPage() {
     setLoaded(true);
   }, []);
   useEffect(() => { if (loaded) localStorage.setItem(STORAGE_KEY, JSON.stringify(conversations.slice(0, 80))); }, [conversations, loaded]);
+  useEffect(() => () => { const engine = engineRef.current; engineRef.current = null; if (engine) void engine.unload().catch(() => undefined); }, []);
   const active = useMemo(() => conversations.find((item) => item.id === activeId) ?? conversations[0], [conversations, activeId]);
   const messages = active?.messages ?? [];
   useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [messages.length, busy]);
