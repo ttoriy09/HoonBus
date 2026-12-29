@@ -14,6 +14,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${siteUrl}/chatbot/`, changeFrequency: "monthly", priority: 0.8 },
     { url: `${siteUrl}/chatbot/about/`, changeFrequency: "monthly", priority: 0.6 },
     { url: `${siteUrl}/frame-studio/`, changeFrequency: "monthly", priority: 0.8 },
+    { url: `${siteUrl}/image-studio/`, changeFrequency: "monthly", priority: 0.8 },
     { url: `${siteUrl}/updates/`, changeFrequency: "weekly", priority: 0.5 },
     { url: `${siteUrl}/creator-earnings/`, changeFrequency: "monthly", priority: 0.7 },
     { url: `${siteUrl}/cherry-wiki/`, changeFrequency: "monthly", priority: 0.7 }
