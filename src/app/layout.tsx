@@ -19,9 +19,6 @@ export const metadata: Metadata = {
     "창작 애니메이션", "창작 영화", "영상 공유", "PDF 도서", "디지털 만화",
     "창작 음악", "MUSIC ON", "뮤직온", "크리에이터 채널"
   ],
-  alternates: {
-    canonical: "/"
-  },
   openGraph: {
     type: "website",
     locale: "ko_KR",
