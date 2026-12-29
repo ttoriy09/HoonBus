@@ -78,6 +78,22 @@
           }
         ]
       }
+    ],
+    "rewrites": [
+      {
+        "source": "/work/**",
+        "function": {
+          "functionId": "workPage",
+          "region": "asia-northeast3"
+        }
+      },
+      {
+        "source": "/sitemap.xml",
+        "function": {
+          "functionId": "workSitemap",
+          "region": "asia-northeast3"
+        }
+      }
     ]
   },
   "functions": {
