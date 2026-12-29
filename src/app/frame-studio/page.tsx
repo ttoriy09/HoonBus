@@ -82,7 +82,7 @@ export default function FrameStudioPage() {
   if (!sessionRef.current || !ortRef.current || busy) return;
   setBusy(true); setError(""); setProgress(0); setStatus("기기 자체 테스트: 테스트 프레임을 생성하고 모델 추론을 확인합니다…");
   try {
-   const model = sessionRef.current; const ort = ortRef.current; const width = 64; const height = 64; const plane = width * height;
+   const model = sessionRef.current; const ort = ortRef.current; const width = 512; const height = 512; const plane = width * height;
    const first = new Float32Array(plane * 3); const second = new Float32Array(plane * 3);
    for (let i = 0; i < plane; i++) { first[i] = 0.15; first[plane+i] = 0.3; first[plane*2+i] = 0.55; second[i] = 0.55; second[plane+i] = 0.3; second[plane*2+i] = 0.15; }
    const input0 = model.inputNames.find((n) => n.toLowerCase().includes("img0")) ?? model.inputNames[0];
@@ -125,7 +125,7 @@ export default function FrameStudioPage() {
    recorder.start(); const frames = [preparedCanvas(a), ...outputFrames, preparedCanvas(b)];
    for (let i = 0; i < frames.length; i++) { ctx.drawImage(frames[i], 0, 0, a.width, a.height); await new Promise((resolve) => window.setTimeout(resolve, 100)); setProgress(70 + Math.round((i + 1) / frames.length * 30)); }
    recorder.stop(); const blob = await stopped; stream.getTracks().forEach((track) => track.stop()); if (!blob.size) throw new Error("생성된 영상 파일이 비어 있습니다.");
-   const url = URL.createObjectURL(blob); setVideoUrl(url); setStatus("영상 생성 완료 · 기기 저장소에 보관 중입니다…"); await saveBlobLocally(blob); setSavedNotice("생성한 WebM 파일을 이 기기의 브라우저 저장소에 보관했습니다. 다운로드 링크로 별도 파일 저장도 가능합니다."); setStatus("영상 생성 및 기기 저장소 보관 완료 · WebM");
+   const url = URL.createObjectURL(blob); setVideoUrl(url); setStatus("영상 생성 완료 · 기기 저장소에 보관 중입니다…"); try { await saveBlobLocally(blob); setSavedNotice("생성한 WebM 파일을 이 기기의 브라우저 저장소에 보관했습니다. 다운로드 링크로 별도 파일 저장도 가능합니다."); setStatus("영상 생성 및 기기 저장소 보관 완료 · WebM"); } catch (storageError) { setSavedNotice("영상 생성은 완료됐지만 브라우저 저장소 보관에 실패했습니다. 아래 다운로드 버튼으로 파일을 저장해 주세요. " + (storageError instanceof Error ? storageError.message : String(storageError))); setStatus("영상 생성 완료 · 다운로드로 저장해 주세요."); }
   } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); setStatus("영상 생성에 실패했습니다."); }
   finally { setBusy(false); }
  }
