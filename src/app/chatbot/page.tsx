@@ -76,17 +76,12 @@ export default function CaebotPage() {
     try {
       if (!("gpu" in navigator)) throw new Error("이 브라우저 또는 기기는 WebGPU를 지원하지 않습니다. 최신 Chrome 계열 브라우저에서 다시 확인해 주세요.");
       setStatus("저메모리 Qwen3 0.6B 추론 모델을 준비하고 있습니다. 첫 실행에는 모델 다운로드가 필요합니다.");
-      try {
-        const engine = await create(MODEL_ID, "Qwen3 0.6B");
-        engineRef.current = engine; setActiveModel("Qwen3 0.6B · 저메모리 추론 모드"); setReady(true); setProgress(100);
-        setStatus("준비 완료 · 추론 모드 활성화 · 문맥 2K · 기기 내 실행");
-      } catch (primaryError) {
-        setStatus("기기 메모리 여유가 부족해 저용량 Qwen3 모델로 전환합니다…");
-        const fallback = await create(FALLBACK_MODEL_ID, "Qwen3 0.6B");
-        engineRef.current = fallback; setActiveModel("Qwen3 0.6B · 저용량 추론 모드"); setReady(true); setProgress(100);
-        setStatus("저용량 대체 모델 준비 완료 · 추론 모드 · 문맥 1K · 기기 내 실행");
-        setError("고성능 모델을 시작하지 못해 저용량 모델로 전환했습니다. 오류: " + (primaryError instanceof Error ? primaryError.message : String(primaryError)));
-      }
+      const engine = await create(MODEL_ID, "Qwen3 0.6B");
+      engineRef.current = engine;
+      setActiveModel("Qwen3 0.6B · 저메모리 추론 모드");
+      setReady(true);
+      setProgress(100);
+      setStatus("준비 완료 · 저메모리 추론 · 문맥 1K · 기기 내 실행");
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : String(cause);
       setError(message); setStatus("모델을 시작하지 못했습니다. 브라우저를 새로고침한 뒤 다시 시도해 주세요.");
