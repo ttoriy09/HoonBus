@@ -54,6 +54,7 @@ export default function ImageStudioPage() {
     if (referencePreview) URL.revokeObjectURL(referencePreview);
     if (resultUrl) URL.revokeObjectURL(resultUrl);
   }, [referencePreview, resultUrl]);
+  useEffect(() => () => { const pipeline = pipelineRef.current; pipelineRef.current = null; if (pipeline?.dispose) void pipeline.dispose().catch(() => undefined); }, []);
 
   function chooseReference(file?: File) {
     if (!file) return;
