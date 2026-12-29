@@ -88,7 +88,8 @@ export default function ImageStudioPage() {
   }
 
   async function generate() {
-    if (!prompt.trim() || !pipelineRef.current || busy) return;
+    const pipeline = pipelineRef.current;
+    if (!prompt.trim() || !pipeline || busy) return;
     setBusy(true); setError(""); setSaved(false); setProgress(5);
     if (resultUrl) URL.revokeObjectURL(resultUrl);
     setResultUrl("");
@@ -117,7 +118,8 @@ export default function ImageStudioPage() {
         generator: new Generator().manual_seed(Math.floor(Math.random() * 1000000))
       };
       if (image) options.image = image;
-      const output = await pipelineRef.current(options);
+      const output = await pipeline(options);
+      if (!output.images[0]) throw new Error("모델에서 이미지 결과를 받지 못했습니다.");
       const blob = await output.images[0].toBlob();
       const url = URL.createObjectURL(blob);
       setResultUrl(url); setProgress(100); setStatus("생성 완료 · 결과 이미지를 기기에 저장할 수 있습니다.");
