@@ -7,7 +7,7 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: "*",
       allow: "/",
-      disallow: ["/reset-password/"]
+      disallow: ["/reset-password/", "/admin/", "/private/"]
     },
     sitemap: "https://hooniverse-6dc53-22025.web.app/sitemap.xml",
     host: "https://hooniverse-6dc53-22025.web.app"
