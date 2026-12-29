@@ -11,6 +11,35 @@ pdfjs.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjs.vers
 
 type Props = { src: string; storagePath?: string; title: string };
 
+function LazyPdfPage({ pageNumber, width, scale }: { pageNumber: number; width: number; scale: number }) {
+  const pageRef = useRef<HTMLElement>(null);
+  const [nearViewport, setNearViewport] = useState(pageNumber <= 2);
+
+  useEffect(() => {
+    const element = pageRef.current;
+    if (!element || nearViewport) return;
+    if (typeof IntersectionObserver === "undefined") { setNearViewport(true); return; }
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        setNearViewport(true);
+        observer.disconnect();
+      }
+    }, { rootMargin: "1200px 0px" });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [nearViewport]);
+
+  const pageWidth = Math.min(width, 760) * scale;
+  return (
+    <article ref={pageRef} className="hv-pdf-page">
+      {nearViewport
+        ? <Page pageNumber={pageNumber} width={pageWidth} renderAnnotationLayer={false} renderTextLayer={false} loading={<div className="hv-pdf-loading">페이지 {pageNumber} 불러오는 중…</div>} />
+        : <div className="hv-pdf-lazy-placeholder" style={{ width: pageWidth, maxWidth: "100%", aspectRatio: "0.707" }} aria-label={`페이지 ${pageNumber} 준비 중`} /> }
+      <div className="hv-pdf-page-mark">HOONVERSE · 저작권 보호 콘텐츠 · 무단 복제 및 촬영 금지</div>
+    </article>
+  );
+}
+
 export default function HoonversePdfReader({ src, storagePath, title }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [containerWidth, setContainerWidth] = useState(760);
@@ -41,7 +70,7 @@ export default function HoonversePdfReader({ src, storagePath, title }: Props) {
   useEffect(() => {
     const element = containerRef.current;
     if (!element) return;
-    const updateWidth = () => setContainerWidth(Math.max(280, Math.floor(element.clientWidth - 24)));
+    const updateWidth = () => setContainerWidth(Math.max(280, Math.min(760, Math.floor(element.clientWidth - 24))));
     updateWidth();
     const observer = new ResizeObserver(updateWidth);
     observer.observe(element);
@@ -99,10 +128,7 @@ export default function HoonversePdfReader({ src, storagePath, title }: Props) {
             className="hv-pdf-document"
           >
             {Array.from({ length: numPages }, (_, index) => (
-              <article className="hv-pdf-page" key={`${resolvedSrc}-${index + 1}`}>
-                <Page pageNumber={index + 1} width={Math.min(containerWidth, 1000) * scale} renderAnnotationLayer={false} renderTextLayer={false} loading={<div className="hv-pdf-loading">페이지 {index + 1} 불러오는 중…</div>} />
-                <div className="hv-pdf-page-mark">HOONVERSE · 저작권 보호 콘텐츠 · 무단 복제 및 촬영 금지</div>
-              </article>
+              <LazyPdfPage key={`${resolvedSrc}-${index + 1}`} pageNumber={index + 1} width={containerWidth} scale={scale} />
             ))}
           </Document>
         }
