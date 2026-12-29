@@ -7,7 +7,8 @@ import type { MLCEngine } from "@mlc-ai/web-llm";
 type ChatMessage = { role: "user" | "assistant"; content: string; createdAt: number };
 type Conversation = { id: string; title: string; messages: ChatMessage[]; updatedAt: number };
 const STORAGE_KEY = "caebot-conversations-v2";
-const MODEL_ID = "Qwen2.5-0.5B-Instruct-q4f16_1-MLC";
+const MODEL_ID = "Qwen3-1.7B-q4f16_1-MLC";
+const FALLBACK_MODEL_ID = "Qwen3-0.6B-q4f16_1-MLC";
 const welcome = "안녕하세요! 창작을 돕는 캐봇입니다. 세계관 설정, 캐릭터, 시놉시스, 대본, 장면 구성과 이미지 프롬프트를 함께 정리해 볼 수 있어요. 공식 설정과 새롭게 제안하는 아이디어는 구분해서 답할게요.";
 function makeConversation(): Conversation {
   return { id: "chat-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7), title: "새 창작 대화", messages: [{ role: "assistant", content: welcome, createdAt: Date.now() }], updatedAt: Date.now() };
@@ -24,6 +25,7 @@ export default function CaebotPage() {
   const [status, setStatus] = useState("모델 미실행 · 기기에서 AI를 시작해 주세요.");
   const [progress, setProgress] = useState(0);
   const [ready, setReady] = useState(false);
+  const [activeModel, setActiveModel] = useState("Qwen3 1.7B · 추론 모드");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [attachmentName, setAttachmentName] = useState("");
@@ -58,15 +60,36 @@ export default function CaebotPage() {
   }
   async function startLocalModel() {
     if (busy || ready) return;
-    setBusy(true); setError(""); setStatus("브라우저의 WebGPU 지원을 확인하고 있습니다…");
+    setBusy(true); setError(""); setStatus("WebGPU 지원과 기기 메모리를 확인하고 있습니다…");
+    const webllm = await import("@mlc-ai/web-llm");
+    const create = async (modelId: string, label: string) => {
+      const engine = new webllm.MLCEngine({
+        initProgressCallback: (report) => {
+          setProgress(Math.round((report.progress ?? 0) * 100));
+          setStatus(report.text || label + " 모델을 기기에 준비하고 있습니다…");
+        }
+      });
+      await engine.reload(modelId, { context_window_size: modelId === FALLBACK_MODEL_ID ? 1024 : 2048, temperature: 0.6, top_p: 0.95 });
+      return engine;
+    };
     try {
-      if (!("gpu" in navigator)) throw new Error("이 브라우저 또는 기기는 WebGPU를 지원하지 않습니다. 최신 Chrome과 호환 기기에서 이용해 주세요.");
-      setStatus("오픈소스 언어 모델을 기기에 준비하고 있습니다. 첫 실행에는 모델 다운로드와 저장 공간이 필요합니다.");
-      const webllm = await import("@mlc-ai/web-llm");
-      const engine = await webllm.CreateMLCEngine(MODEL_ID, { initProgressCallback: (report) => { setProgress(Math.round((report.progress ?? 0) * 100)); setStatus(report.text || "기기에서 모델을 준비하고 있습니다…"); } });
-      engineRef.current = engine; setReady(true); setProgress(100); setStatus("준비 완료 · 언어 모델 추론은 이 기기에서 실행됩니다.");
-    } catch (cause) { const message = cause instanceof Error ? cause.message : String(cause); setError(message); setStatus("모델을 시작하지 못했습니다."); }
-    finally { setBusy(false); }
+      if (!("gpu" in navigator)) throw new Error("이 브라우저 또는 기기는 WebGPU를 지원하지 않습니다. 최신 Chrome 계열 브라우저에서 다시 확인해 주세요.");
+      setStatus("Qwen3 1.7B 추론 모델을 준비하고 있습니다. 첫 실행에는 모델 다운로드와 저장 공간이 필요합니다.");
+      try {
+        const engine = await create(MODEL_ID, "Qwen3 1.7B");
+        engineRef.current = engine; setActiveModel("Qwen3 1.7B · 추론 모드"); setReady(true); setProgress(100);
+        setStatus("준비 완료 · 추론 모드 활성화 · 문맥 2K · 기기 내 실행");
+      } catch (primaryError) {
+        setStatus("기기 메모리 여유가 부족해 저용량 Qwen3 모델로 전환합니다…");
+        const fallback = await create(FALLBACK_MODEL_ID, "Qwen3 0.6B");
+        engineRef.current = fallback; setActiveModel("Qwen3 0.6B · 저용량 추론 모드"); setReady(true); setProgress(100);
+        setStatus("저용량 대체 모델 준비 완료 · 추론 모드 · 문맥 1K · 기기 내 실행");
+        setError("고성능 모델을 시작하지 못해 저용량 모델로 전환했습니다. 오류: " + (primaryError instanceof Error ? primaryError.message : String(primaryError)));
+      }
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : String(cause);
+      setError(message); setStatus("모델을 시작하지 못했습니다. 브라우저를 새로고침한 뒤 다시 시도해 주세요.");
+    } finally { setBusy(false); }
   }
   async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]; if (!file) return;
@@ -96,19 +119,32 @@ export default function CaebotPage() {
     updateMessages(chatId, next); setPrompt(""); setBusy(true); setError("");
     try {
       const system = "당신은 캐봇, 창작자를 돕는 한국어 창작 보조 AI다. 아이디어 발상, 세계관 정리, 캐릭터 설계, 시놉시스, 대본, 장면 분할, 스토리보드 설명, 이미지·영상 생성 프롬프트, 작품 소개문과 제작 계획을 도와라. 공식 설정과 창작 제안을 명확히 구분하고, 사용자가 제공하지 않은 정본 설정을 사실처럼 만들지 말라. 필요한 정보가 부족하면 짧게 질문하라. 저작권을 존중하고 특정 생존 작가나 스튜디오의 고유 스타일 복제를 요청받으면 일반적인 시각적 특징으로 바꾸어 제안하라. 미성년자에게 안전하고 연령에 적합하게 답하라.\n\n[창작 세계관 자료]\n" + (lore.trim() || "아직 제공된 공식 세계관 자료가 없다.") + (attachmentText ? "\n\n[첨부 자료: " + attachmentName + "]\n" + attachmentText : "");
-      const response = await engineRef.current.chat.completions.create({ messages: [{ role: "system", content: system }, ...next.slice(-8).map((item) => ({ role: item.role, content: item.content }))], temperature: 0.65, max_tokens: 384 });
+      const response = await engineRef.current.chat.completions.create({ messages: [{ role: "system", content: system }, ...next.slice(-12).map((item) => ({ role: item.role, content: item.content }))], temperature: 0.6, top_p: 0.95, max_tokens: 768, extra_body: { enable_thinking: true } });
       const answer = response.choices[0]?.message?.content;
       updateMessages(chatId, [...next, { role: "assistant", content: typeof answer === "string" ? answer : "답변을 생성하지 못했어요. 다시 시도해 주세요.", createdAt: Date.now() }]);
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : String(cause);
       if (/mapAsync|GPUBuffer|device lost|device was lost/i.test(message)) {
         const failedEngine = engineRef.current;
-        engineRef.current = null;
-        setReady(false);
-        setProgress(0);
-        setStatus("GPU 메모리 작업이 중단되어 모델을 안전하게 초기화했습니다. 잠시 후 기기에서 AI를 다시 시작해 주세요.");
-        try { const unload = (failedEngine as unknown as { unload?: () => Promise<void> } | null)?.unload; if (unload) await unload.call(failedEngine); } catch { /* GPU context already released */ }
-        setError("기기의 WebGPU 버퍼 처리 중단이 감지되었습니다. 이전 GPU 세션을 폐기했습니다. 다른 앱과 브라우저 탭을 닫고, AI를 다시 시작한 뒤 짧은 질문으로 재시도해 주세요.");
+        engineRef.current = null; setReady(false); setProgress(0);
+        setStatus("GPU 세션을 해제하고 저용량 추론 모델로 자동 복구하는 중입니다…");
+        try { await failedEngine?.unload(); } catch { /* lost GPU session */ }
+        try {
+          const webllm = await import("@mlc-ai/web-llm");
+          const fallback = new webllm.MLCEngine({ initProgressCallback: (report) => { setProgress(Math.round((report.progress ?? 0) * 100)); setStatus(report.text || "저용량 모델 복구 중…"); } });
+          await fallback.reload(FALLBACK_MODEL_ID, { context_window_size: 1024, temperature: 0.6, top_p: 0.95 });
+          engineRef.current = fallback; setActiveModel("Qwen3 0.6B · 자동 복구"); setReady(true); setProgress(100);
+          setStatus("GPU 세션 복구 완료 · 저용량 Qwen3 모델로 질문을 다시 처리합니다.");
+          const retry = await fallback.chat.completions.create({ messages: [{ role: "system", content: "복잡한 질문은 핵심 조건을 분석하고 근거와 결론을 구조화해 한국어로 답하라. 내부 추론 원문은 공개하지 말라. 창작 보조 AI로서 정확하고 연령에 적합하게 답하라." }, ...next.slice(-6).map((item) => ({ role: item.role, content: item.content }))], temperature: 0.6, top_p: 0.95, max_tokens: 512, extra_body: { enable_thinking: true } });
+          const recovered = retry.choices[0]?.message?.content;
+          const recoveredText = typeof recovered === "string" ? recovered.replace(/<think>[\\s\\S]*?<\\/think>\\s*/g, "").trim() : "";
+          updateMessages(chatId, [...next, { role: "assistant", content: recoveredText || "저용량 모델로 복구했지만 이번 답변은 생성되지 않았습니다. 다시 질문해 주세요.", createdAt: Date.now() }]);
+          setError("GPU 오류를 감지해 저용량 모델로 자동 전환했습니다. 이어서 대화를 계속할 수 있습니다.");
+        } catch (recoveryError) {
+          const recoveryMessage = recoveryError instanceof Error ? recoveryError.message : String(recoveryError);
+          setStatus("GPU 세션을 복구하지 못했습니다. 페이지 새로고침 후 저용량 모델로 시작해 주세요.");
+          setError("GPU 오류: " + message + " / 자동 복구 실패: " + recoveryMessage + " · 브라우저 새로고침 후 다시 시작해 주세요.");
+        }
       } else {
         setError("답변 생성 중 오류가 발생했습니다: " + message);
       }
@@ -128,7 +164,7 @@ export default function CaebotPage() {
       <header className="caebot-header">
         <Link href="/" className="caebot-back">← 훈버스로 나가기</Link>
         <div className="caebot-brand-lockup"><span className="caebot-brand-mark">✦</span><div><span className="caebot-eyebrow">CREATIVE AI WORKSPACE</span><h1>CAEBOT <small>창작 AI 스튜디오</small></h1><p>사용자 편의성 · 비용 걱정 없는 창작 환경</p></div></div>
-        <nav className="caebot-service-nav"><Link href="/chatbot/about/">서비스 소개</Link><Link href="/frame-studio/">프레임 투 비디오</Link><Link href="/updates/">업데이트 로그</Link><Link href="/" className="caebot-home-link">훈버스 홈 ↗</Link></nav>
+        <nav className="caebot-service-nav"><Link href="/chatbot/about/">서비스 소개</Link><Link href="/frame-studio/">프레임 투 비디오</Link><Link href="/image-studio/">AI 이미지 생성</Link><Link href="/updates/">업데이트 로그</Link><Link href="/" className="caebot-home-link">훈버스 홈 ↗</Link></nav>
       </header>
       <section className="caebot-shell">
         <aside className={"caebot-sidebar " + (showHistory ? "is-open" : "")}>
@@ -159,11 +195,11 @@ export default function CaebotPage() {
         </section>
         <aside className="caebot-tools-panel">
           <div><span className="caebot-eyebrow">CREATOR TOOLS</span><h2>창작 도구</h2><p>대화를 실제 제작 단계로 이어가세요.</p></div>
-          <Link href="/frame-studio/" className="caebot-tool-card"><span>▧</span><b>이미지 2장으로 영상 만들기</b><small>RIFE AI 프레임 보간 · 기기 내 실행</small></Link>
+          <Link href="/image-studio/" className="caebot-tool-card"><span>✧</span><b>AI 이미지 자동 생성</b><small>프롬프트 + 참고 이미지 · 로컬 실행</small></Link><Link href="/frame-studio/" className="caebot-tool-card"><span>▧</span><b>이미지 2장으로 영상 만들기</b><small>RIFE AI 프레임 보간 · 기기 내 실행</small></Link>
           <button className="caebot-tool-card" onClick={() => setPrompt("내 작품을 위한 세계관 바이블을 구성해 줘. 배경, 규칙, 역사, 주요 장소, 인물 관계를 표로 정리해 줘.")}><span>◇</span><b>세계관 설계</b><small>설정과 인물 관계 정리</small></button>
           <button className="caebot-tool-card" onClick={() => setPrompt("내 아이디어를 3막 구조의 시놉시스와 주요 장면 목록으로 발전시켜 줘.")}><span>▤</span><b>스토리 기획</b><small>시놉시스와 장면 구성</small></button>
           <button className="caebot-tool-card" onClick={() => setPrompt("아래 장면을 영상 제작용 스토리보드 표로 바꿔 줘. 컷 번호, 화면 구성, 인물 행동, 카메라, 배경, 대사, 길이를 포함해 줘.")}><span>▣</span><b>스토리보드 보조</b><small>컷·카메라·대사 정리</small></button>
-          <div className="caebot-model-card"><b>기기 내 언어 모델</b><span>Qwen2.5 0.5B · 4-bit</span><small>WebLLM / WebGPU</small><div className="caebot-progress"><span style={{ width: progress + "%" }}/></div><small>{status}</small></div>
+          <div className="caebot-model-card"><b>기기 내 언어 모델</b><span>{activeModel}</span><small>WebLLM · WebGPU · 추론 모드</small><div className="caebot-progress"><span style={{ width: progress + "%" }}/></div><small>{status}</small></div>
         </aside>
       </section>
       <footer className="caebot-footer">CAEBOT · 독립 창작 AI 서비스 · AI 결과물은 창작자가 검토하고 확정해야 합니다.</footer>
