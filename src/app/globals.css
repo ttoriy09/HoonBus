@@ -1001,3 +1001,9 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .hv-samsung-volume{display:flex;align-items:center;gap:12px;max-width:260px;margin:0 auto;color:#a9bbd8}
 .hv-samsung-volume input{flex:1;min-width:0}
 @media(max-width:600px){.hv-samsung-music{padding:18px;border-radius:18px}.hv-samsung-music-art{width:min(76vw,280px);margin:20px auto}.hv-samsung-actions{gap:12px}.hv-samsung-actions button{width:38px;height:38px}.hv-samsung-actions button.hv-samsung-play{width:58px;height:58px}}
+/* Colab image worker connection controls */
+.image-studio-worker-setup{display:grid;gap:10px;margin:18px 0;padding:16px;border:1px solid rgba(56,189,248,.35);border-radius:16px;background:rgba(56,189,248,.06)}
+.image-studio-worker-setup label{display:grid;gap:6px;font-size:11px;color:var(--mut,#a79fc9)}
+.image-studio-worker-setup input{width:100%;min-width:0;padding:11px 12px;border:1px solid var(--line,#ddd);border-radius:10px;background:var(--inp,#f1f5f9);color:var(--fg,#172033)}
+.image-studio-worker-setup button{justify-self:start;border:0;border-radius:999px;padding:10px 15px;background:linear-gradient(110deg,#6d28d9,#0284c7);color:white;font-weight:800;font-size:12px}
+.image-studio-worker-setup small{font-size:10px;line-height:1.7;color:var(--mut,#64748b)}
