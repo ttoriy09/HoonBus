@@ -1,6 +1,7 @@
 import hmac
 import logging
 import os
+import threading
 from contextlib import asynccontextmanager
 from typing import Literal
 
@@ -18,6 +19,7 @@ N_GPU_LAYERS = int(os.getenv("CABOT_N_GPU_LAYERS", "-1"))
 MAX_INPUT_CHARS = int(os.getenv("CABOT_MAX_INPUT_CHARS", "20000"))
 
 engine = None
+inference_lock = threading.Lock()
 
 
 class ChatMessage(BaseModel):
@@ -93,11 +95,13 @@ def chat_completions(request: ChatCompletionRequest):
         raise HTTPException(status_code=413, detail="Input is too large.")
 
     try:
-        result = engine.create_chat_completion(
-            messages=[message.model_dump() for message in request.messages],
-            temperature=request.temperature,
-            max_tokens=request.max_tokens,
-        )
+        # Keep the initial worker single-flight to avoid concurrent GPU memory spikes.
+        with inference_lock:
+            result = engine.create_chat_completion(
+                messages=[message.model_dump() for message in request.messages],
+                temperature=request.temperature,
+                max_tokens=request.max_tokens,
+            )
         return result
     except Exception as exc:
         logger.exception("Inference failed (%s)", type(exc).__name__)
