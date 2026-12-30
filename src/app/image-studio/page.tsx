@@ -153,6 +153,20 @@ export default function ImageStudioPage() {
     finally { setWorkerBusy(false); }
   }
 
+  async function checkColabWorker() {
+    if (!user || !functions) { setError("훈버스 로그인과 Firebase 연결이 필요합니다."); return; }
+    setWorkerBusy(true); setError(""); setCloudStatus("Colab 서버 상태를 확인하고 있습니다…");
+    try {
+      const check = httpsCallable(functions, "checkColabImageWorker");
+      const response = await check({});
+      const data = response.data as { online?: boolean; configured?: boolean; model?: string; gpu?: boolean };
+      setCloudStatus(data.online ? "연결 정상 · " + (data.model || "SD-Turbo") + (data.gpu ? " · GPU 사용 가능" : " · GPU 미확인") : data.configured ? "서버 정보는 등록됐지만 Colab 세션에 연결할 수 없습니다." : "서버가 아직 등록되지 않았습니다.");
+    } catch (cause) {
+      setCloudStatus("서버 상태 확인 실패");
+      setError(cause instanceof Error ? cause.message : "서버 상태를 확인하지 못했습니다.");
+    } finally { setWorkerBusy(false); }
+  }
+
   async function generateWithColab() {
     if (!user) { setError("이미지 생성 전에 훈버스에 로그인해 주세요."); return; }
     if (!functions) { setError("Firebase Functions에 연결할 수 없습니다."); return; }
@@ -209,12 +223,13 @@ export default function ImageStudioPage() {
           </> : <div className="image-studio-cloud">
             <b>Google Colab T4 GPU 이미지 생성</b>
             <p>Colab 노트북에서 실행 중인 SD-Turbo 서버에 훈버스가 Firebase 서버 함수를 통해 요청합니다. 무료 Colab 세션이 종료되면 서버 연결도 끊깁니다.</p>
-            <a href="https://colab.research.google.com/github/ttoriy09/HoonBus/blob/feature/firebase-foundation/image-server/HOONVERSE_Colab_Image_Studio.ipynb" target="_blank" rel="noreferrer">HOONVERSE Colab 이미지 제작실 열기 ↗</a>
+            <a href="https://colab.research.google.com/github/ttoriy09/HoonBus/blob/feature/firebase-foundation/notebooks/hoonverse-free-colab-image-studio.ipynb" target="_blank" rel="noreferrer">HOONVERSE Colab 이미지 제작실 열기 ↗</a>
             {user?.email === "hanchaeho0914@gmail.com" && <div className="image-studio-worker-setup">
               <b>운영자 서버 연결 설정</b>
               <label>Colab ngrok HTTPS 주소<input value={workerUrl} onChange={event => setWorkerUrl(event.target.value)} placeholder="https://xxxx.ngrok-free.app" autoComplete="off"/></label>
               <label>Colab API 키<input type="password" value={workerKey} onChange={event => setWorkerKey(event.target.value)} placeholder="Colab에서 입력한 API 키" autoComplete="new-password"/></label>
               <button type="button" onClick={connectColabWorker} disabled={workerBusy}>{workerBusy ? "등록 중…" : "서버 연결 정보 등록"}</button>
+              <button type="button" onClick={checkColabWorker} disabled={workerBusy}>서버 상태 확인</button>
               <small>API 키는 브라우저에 저장하지 않고 인증된 서버 함수로 전달합니다. Colab 런타임 주소가 바뀌면 다시 등록해야 합니다.</small>
             </div>}
             {!user && <small>이미지 생성은 훈버스 로그인 후 이용할 수 있습니다.</small>}
