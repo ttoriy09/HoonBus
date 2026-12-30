@@ -171,7 +171,7 @@ export default function ImageStudioPage() {
     if (!user) { setError("이미지 생성 전에 훈버스에 로그인해 주세요."); return; }
     if (!functions) { setError("Firebase Functions에 연결할 수 없습니다."); return; }
     if (prompt.trim().length < 3) { setError("이미지 설명을 3자 이상 입력해 주세요."); return; }
-    setBusy(true); setError(""); setSaved(false); setProgress(10); setCloudStatus("Colab GPU 서버에 생성 작업을 요청하고 있습니다…");
+    setBusy(true); setError(""); setSaved(false); setProgress(10); setCloudStatus("Cloudflare 터널을 통해 Colab GPU 서버에 생성 작업을 요청하고 있습니다…");
     if (resultUrl) URL.revokeObjectURL(resultUrl); setResultUrl("");
     try {
       const call = httpsCallable(functions, "generateImageOnColab", { timeout: 240000 });
@@ -222,15 +222,15 @@ export default function ImageStudioPage() {
             <button className="image-studio-generate" type="button" onClick={generate} disabled={!modelReady || busy || !prompt.trim()}>{busy && modelReady ? "이미지 생성 중…" : "✦ 이미지 생성하기"}</button>
           </> : <div className="image-studio-cloud">
             <b>Google Colab T4 GPU 이미지 생성</b>
-            <p>Colab 노트북에서 실행 중인 SD-Turbo 서버에 훈버스가 Firebase 서버 함수를 통해 요청합니다. 무료 Colab 세션이 종료되면 서버 연결도 끊깁니다.</p>
+            <p>Colab 노트북에서 SD-Turbo 서버를 실행하고 Cloudflare Quick Tunnel로 연결합니다. ngrok 계정이나 인증 토큰은 필요하지 않습니다. 무료 Colab 세션이 종료되면 서버 연결도 끊깁니다.</p>
             <a href="https://colab.research.google.com/github/ttoriy09/HoonBus/blob/feature/firebase-foundation/notebooks/hoonverse-free-colab-image-studio.ipynb" target="_blank" rel="noreferrer">HOONVERSE Colab 이미지 제작실 열기 ↗</a>
             {user?.email === "hanchaeho0914@gmail.com" && <div className="image-studio-worker-setup">
               <b>운영자 서버 연결 설정</b>
-              <label>Colab ngrok HTTPS 주소<input value={workerUrl} onChange={event => setWorkerUrl(event.target.value)} placeholder="https://xxxx.ngrok-free.app" autoComplete="off"/></label>
-              <label>Colab API 키<input type="password" value={workerKey} onChange={event => setWorkerKey(event.target.value)} placeholder="Colab에서 입력한 API 키" autoComplete="new-password"/></label>
+              <label>Colab Cloudflare HTTPS 주소<input value={workerUrl} onChange={event => setWorkerUrl(event.target.value)} placeholder="https://xxxx.trycloudflare.com" autoComplete="off"/></label>
+              <label>Colab API 키<input type="password" value={workerKey} onChange={event => setWorkerKey(event.target.value)} placeholder="Colab에서 자동 발급된 API 키" autoComplete="new-password"/></label>
               <button type="button" onClick={connectColabWorker} disabled={workerBusy}>{workerBusy ? "등록 중…" : "서버 연결 정보 등록"}</button>
               <button type="button" onClick={checkColabWorker} disabled={workerBusy}>서버 상태 확인</button>
-              <small>API 키는 브라우저에 저장하지 않고 인증된 서버 함수로 전달합니다. Colab 런타임 주소가 바뀌면 다시 등록해야 합니다.</small>
+              <small>API 키는 브라우저에 저장하지 않고 인증된 서버 함수로 전달합니다. Cloudflare 임시 주소와 API 키는 Colab 런타임이 재시작되면 바뀌므로 다시 등록해야 합니다.</small>
             </div>}
             {!user && <small>이미지 생성은 훈버스 로그인 후 이용할 수 있습니다.</small>}
             <button className="image-studio-generate" type="button" onClick={generateWithColab} disabled={busy || !user || !prompt.trim()}>{busy ? "Colab GPU 생성 중…" : "✦ Colab에서 이미지 생성"}</button>
