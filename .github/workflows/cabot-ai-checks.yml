@@ -25,8 +25,8 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Install API dependencies
-        run: pip install -r requirements.txt
+      - name: Install lightweight API dependencies for static checks
+        run: pip install 'fastapi>=0.115,<1' 'pydantic>=2.8,<3'
       - name: Compile Python source
         run: python -m compileall -q .
       - name: Import FastAPI application
