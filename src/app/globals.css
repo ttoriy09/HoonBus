@@ -1007,3 +1007,14 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .image-studio-worker-setup input{width:100%;min-width:0;padding:11px 12px;border:1px solid var(--line,#ddd);border-radius:10px;background:var(--inp,#f1f5f9);color:var(--fg,#172033)}
 .image-studio-worker-setup button{justify-self:start;border:0;border-radius:999px;padding:10px 15px;background:linear-gradient(110deg,#6d28d9,#0284c7);color:white;font-weight:800;font-size:12px}
 .image-studio-worker-setup small{font-size:10px;line-height:1.7;color:var(--mut,#64748b)}
+
+/* 2026 AI-native document-first Caebot conversation layout */
+.caebot-messages{gap:18px;padding:clamp(16px,3vw,32px);max-height:calc(100vh - 260px)}
+.caebot-message{width:100%;max-width:100%;padding:clamp(18px,3vw,28px);border-radius:20px;background:rgba(22,18,43,.82);align-self:stretch;box-shadow:0 12px 36px rgba(0,0,0,.12)}
+.caebot-message.user{width:fit-content;max-width:min(88%,760px);align-self:flex-end;padding:12px 17px;border-radius:18px;background:rgba(16,44,67,.9)}
+.caebot-message.assistant p{font-size:14px;line-height:1.95;white-space:pre-wrap;overflow-wrap:anywhere}
+.caebot-message b{display:inline-flex;align-items:center;gap:7px;margin-bottom:5px}
+.caebot-shortcuts button{padding:10px 13px;border:1px solid #a78bfa44;border-radius:13px;background:rgba(33,25,59,.78);color:#dcd5f2;font-size:11px;text-align:left;transition:transform .18s,border-color .18s}
+.caebot-shortcuts button:hover{transform:translateY(-2px);border-color:#38bdf8}
+.caebot-thinking{padding:12px 15px;border:1px solid #38bdf844;border-radius:14px;background:rgba(56,189,248,.07);color:#b9ecff}
+@media(max-width:760px){.caebot-messages{max-height:calc(100vh - 300px);padding:14px}.caebot-message{padding:17px;border-radius:16px}.caebot-message.user{max-width:92%}.caebot-message.assistant p{font-size:13px;line-height:1.85}}
