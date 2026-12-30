@@ -2,6 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { onAuthStateChanged } from "firebase/auth";
+import { httpsCallable } from "firebase/functions";
+import { auth, functions } from "@/lib/firebase";
+import type { User } from "firebase/auth";
 
 const MODEL_ID = "unsloth/Qwen-Image-2.1-Turbo-GGUF";
 const DB_NAME = "hoonverse-local-image-gallery";
@@ -49,7 +53,12 @@ export default function ImageStudioPage() {
   const [error, setError] = useState("");
   const [resultUrl, setResultUrl] = useState("");
   const [saved, setSaved] = useState(false);
-  const [executionMode, setExecutionMode] = useState<"local" | "colab">("local");
+  const [executionMode, setExecutionMode] = useState<"local" | "colab">("colab");
+  const [user, setUser] = useState<User | null>(null);
+  const [workerUrl, setWorkerUrl] = useState("");
+  const [workerKey, setWorkerKey] = useState("");
+  const [workerBusy, setWorkerBusy] = useState(false);
+  const [cloudStatus, setCloudStatus] = useState("Colab 서버 연결 상태를 확인해 주세요.");
 
   useEffect(() => () => {
     if (referencePreview) URL.revokeObjectURL(referencePreview);
@@ -133,6 +142,35 @@ export default function ImageStudioPage() {
     } finally { setBusy(false); }
   }
 
+  async function connectColabWorker() {
+    if (!user || user.email !== "hanchaeho0914@gmail.com") { setError("Colab 서버 연결 설정은 훈버스 소유자 계정만 할 수 있습니다."); return; }
+    if (!functions) { setError("Firebase Functions 설정이 없습니다."); return; }
+    if (!workerUrl.trim() || workerKey.trim().length < 24) { setError("Colab HTTPS 주소와 24자 이상의 API 키를 입력해 주세요."); return; }
+    setWorkerBusy(true); setError(""); setCloudStatus("서버 연결 정보를 등록하고 있습니다…");
+    try { const register = httpsCallable(functions, "registerColabImageWorker"); await register({ endpoint: workerUrl.trim(), apiKey: workerKey.trim() }); setWorkerKey(""); setCloudStatus("Colab 서버 연결 정보가 등록되었습니다."); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "서버 등록에 실패했습니다."); setCloudStatus("서버 연결 정보를 등록하지 못했습니다."); }
+    finally { setWorkerBusy(false); }
+  }
+
+  async function generateWithColab() {
+    if (!user) { setError("이미지 생성 전에 훈버스에 로그인해 주세요."); return; }
+    if (!functions) { setError("Firebase Functions에 연결할 수 없습니다."); return; }
+    if (prompt.trim().length < 3) { setError("이미지 설명을 3자 이상 입력해 주세요."); return; }
+    setBusy(true); setError(""); setSaved(false); setProgress(10); setCloudStatus("Colab GPU 서버에 생성 작업을 요청하고 있습니다…");
+    if (resultUrl) URL.revokeObjectURL(resultUrl); setResultUrl("");
+    try {
+      const call = httpsCallable(functions, "generateImageOnColab", { timeout: 240000 });
+      const response = await call({ prompt: prompt.trim(), width: 512, height: 512 });
+      const data = response.data as { image?: string; mimeType?: string; model?: string };
+      if (!data.image || data.image.length > 12000000) throw new Error("서버가 유효하지 않거나 너무 큰 이미지 결과를 반환했습니다.");
+      const binary = atob(data.image); const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      const blob = new Blob([bytes], { type: data.mimeType || "image/png" }); const url = URL.createObjectURL(blob);
+      setResultUrl(url); setProgress(100); setCloudStatus("생성 완료 · " + (data.model || "SD-Turbo"));
+      try { await saveImage(blob, prompt.trim()); setSaved(true); } catch { setCloudStatus("생성은 완료했지만 자동 저장에 실패했습니다. 이미지 저장 버튼을 이용해 주세요."); }
+    } catch (cause) { const message = cause instanceof Error ? cause.message : String(cause); setError(message.includes("deadline-exceeded") ? "생성 시간이 초과되었습니다. Colab 모델 로딩 상태를 확인해 주세요." : message); setCloudStatus("생성 요청에 실패했습니다. Colab 세션을 확인해 주세요."); }
+    finally { setBusy(false); }
+  }
   async function downloadResult() {
     if (!resultUrl) return;
     const anchor = document.createElement("a");
@@ -168,10 +206,21 @@ export default function ImageStudioPage() {
             {error && <p className="image-studio-error">{error}</p>}
             <button className="image-studio-generate" type="button" onClick={generate} disabled={!modelReady || busy || !prompt.trim()}>{busy && modelReady ? "이미지 생성 중…" : "✦ 이미지 생성하기"}</button>
           </> : <div className="image-studio-cloud">
-            <b>Google Colab 무료 런타임</b>
-            <p>Colab 노트북에서 오픈소스 Stable Diffusion Turbo 모델을 실행합니다. 사용 가능한 무료 GPU가 배정되면 기기보다 빠르게 생성할 수 있습니다. 무료 GPU는 항상 제공되는 것이 아니며 사용량·대기열·세션 제한이 있습니다.</p>
-            <a href="https://colab.research.google.com/github/ttoriy09/HoonBus/blob/feature/firebase-foundation/notebooks/hoonverse-free-colab-image-studio.ipynb" target="_blank" rel="noreferrer">무료 Colab 이미지 스튜디오 열기 ↗</a>
-            <small>Colab에서 실행을 승인한 뒤 프롬프트와 참고 이미지를 입력하세요. 생성된 이미지는 Colab 화면에서 내려받아 훈버스에 업로드하면 됩니다. 유료 런타임이나 결제 수단은 필요하지 않습니다.</small>
+            <b>Google Colab T4 GPU 이미지 생성</b>
+            <p>Colab 노트북에서 실행 중인 SD-Turbo 서버에 훈버스가 Firebase 서버 함수를 통해 요청합니다. 무료 Colab 세션이 종료되면 서버 연결도 끊깁니다.</p>
+            <a href="https://colab.research.google.com/github/ttoriy09/HoonBus/blob/feature/firebase-foundation/image-server/HOONVERSE_Colab_Image_Studio.ipynb" target="_blank" rel="noreferrer">HOONVERSE Colab 이미지 제작실 열기 ↗</a>
+            {user?.email === "hanchaeho0914@gmail.com" && <div className="image-studio-worker-setup">
+              <b>운영자 서버 연결 설정</b>
+              <label>Colab ngrok HTTPS 주소<input value={workerUrl} onChange={event => setWorkerUrl(event.target.value)} placeholder="https://xxxx.ngrok-free.app" autoComplete="off"/></label>
+              <label>Colab API 키<input type="password" value={workerKey} onChange={event => setWorkerKey(event.target.value)} placeholder="Colab에서 입력한 API 키" autoComplete="new-password"/></label>
+              <button type="button" onClick={connectColabWorker} disabled={workerBusy}>{workerBusy ? "등록 중…" : "서버 연결 정보 등록"}</button>
+              <small>API 키는 브라우저에 저장하지 않고 인증된 서버 함수로 전달합니다. Colab 런타임 주소가 바뀌면 다시 등록해야 합니다.</small>
+            </div>}
+            {!user && <small>이미지 생성은 훈버스 로그인 후 이용할 수 있습니다.</small>}
+            <button className="image-studio-generate" type="button" onClick={generateWithColab} disabled={busy || !user || !prompt.trim()}>{busy ? "Colab GPU 생성 중…" : "✦ Colab에서 이미지 생성"}</button>
+            <small className="image-studio-status">{cloudStatus}</small>
+            {error && <p className="image-studio-error">{error}</p>}
+            <small>현재 Colab 연결은 텍스트→이미지 생성부터 지원합니다. 참고 이미지 편집은 후속 연결 대상입니다.</small>
           </div>}
         </div>
 
