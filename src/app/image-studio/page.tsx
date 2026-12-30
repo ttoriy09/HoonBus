@@ -60,6 +60,7 @@ export default function ImageStudioPage() {
   const [workerBusy, setWorkerBusy] = useState(false);
   const [cloudStatus, setCloudStatus] = useState("Colab 서버 연결 상태를 확인해 주세요.");
 
+  useEffect(() => { if (!auth) return; return onAuthStateChanged(auth, (nextUser) => setUser(nextUser)); }, []);
   useEffect(() => () => {
     if (referencePreview) URL.revokeObjectURL(referencePreview);
     if (resultUrl) URL.revokeObjectURL(resultUrl);
