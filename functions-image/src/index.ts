@@ -21,8 +21,8 @@ function normalizeEndpoint(value: unknown): string {
   let parsed: URL;
   try { parsed = new URL(value.trim()); } catch { throw new HttpsError("invalid-argument", "HTTPS 서버 주소를 입력해 주세요."); }
   const host = parsed.hostname.toLowerCase();
-  const allowed = ["ngrok-free.app", "ngrok.app", "ngrok.io"];
-  if (parsed.protocol !== "https:" || !allowed.some((domain) => host === domain || host.endsWith("." + domain))) throw new HttpsError("invalid-argument", "현재는 HTTPS ngrok 주소만 등록할 수 있습니다.");
+  const allowed = ["trycloudflare.com", "ngrok-free.app", "ngrok.app", "ngrok.io"];
+  if (parsed.protocol !== "https:" || !allowed.some((domain) => host === domain || host.endsWith("." + domain))) throw new HttpsError("invalid-argument", "HTTPS Cloudflare Quick Tunnel 또는 ngrok 주소만 등록할 수 있습니다.");
   return parsed.origin.replace(/\/$/, "");
 }
 
