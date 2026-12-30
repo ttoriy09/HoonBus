@@ -151,7 +151,7 @@ export default function CaebotPage() {
     const blob = new Blob([body], { type: "text/plain;charset=utf-8" }); const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a"); anchor.href = url; anchor.download = (active.title.replace(/[\\/:*?"<>|]/g, "_") || "caebot-chat") + ".txt"; anchor.click(); URL.revokeObjectURL(url);
   }
-  const shortcuts = ["새 애니메이션 시놉시스 만들기", "주요 캐릭터 3명 설계하기", "대본을 장면별로 나누기"];
+  const shortcuts = ["새 애니메이션 시놉시스 만들기", "주요 캐릭터 3명 설계하기", "대본을 장면별로 나누기", "이미지 생성 프롬프트 만들기"];
 
   return (
     <main className="caebot-page caebot-workspace">
@@ -177,7 +177,7 @@ export default function CaebotPage() {
             {messages.map((message, index) => <article className={"caebot-message " + message.role} key={activeId + "-" + index}><b>{message.role === "assistant" ? "✦ CAEBOT" : "나"}</b><p>{message.content}</p></article>)}
             {busy && ready && <div className="caebot-thinking">캐봇이 창작 아이디어를 정리하고 있어요…</div>}<div ref={messagesEndRef}/>
           </div>
-          {!ready && <div className="caebot-shortcuts">{shortcuts.map((item) => <span key={item}>{item}</span>)}</div>}
+          {messages.length <= 1 && <div className="caebot-shortcuts" aria-label="추천 질문">{shortcuts.map((item) => <button type="button" key={item} onClick={() => setPrompt(item)}>{item} ↗</button>)}</div>}
           <form className="caebot-input" onSubmit={sendMessage}>
             <label className="caebot-file-button" title="PDF 또는 텍스트 자료 첨부">＋<input type="file" accept=".pdf,.txt,.md,.csv,.json,.xml,application/pdf,text/plain,text/markdown,text/csv,application/json,application/xml" onChange={handleFileChange}/></label>
             <textarea value={prompt} onChange={(event) => setPrompt(event.target.value)} placeholder={ready ? "아이디어, 대본, 캐릭터, 장면에 대해 물어보세요…" : "AI 모델을 먼저 실행해 주세요."} rows={2} disabled={!ready || busy}/>
