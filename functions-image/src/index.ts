@@ -27,11 +27,11 @@ function normalizeEndpoint(value: unknown): string {
 }
 
 export const registerColabImageWorker = onCall({ region: "asia-northeast3", maxInstances: 2 }, async (request) => {
-  requireOwner(request);
+  const owner = requireOwner(request);
   const endpoint = normalizeEndpoint(request.data?.endpoint);
   const apiKey = request.data?.apiKey;
   if (typeof apiKey !== "string" || apiKey.trim().length < 24 || apiKey.length > 256) throw new HttpsError("invalid-argument", "API 키는 24자 이상 256자 이하여야 합니다.");
-  await CONFIG_REF.set({ endpoint, apiKey: apiKey.trim(), enabled: true, updatedAt: FieldValue.serverTimestamp(), updatedBy: request.auth.uid });
+  await CONFIG_REF.set({ endpoint, apiKey: apiKey.trim(), enabled: true, updatedAt: FieldValue.serverTimestamp(), updatedBy: owner.uid });
   return { success: true };
 });
 
