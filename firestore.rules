@@ -321,7 +321,7 @@ service cloud.firestore {
         && resource.data.status == "completed"
         && request.resource.data.status == resource.data.status
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["publishState", "updatedAt"])
-        && request.resource.data.publishState == "published";
+        && request.resource.data.publishState == "submitted";
       allow delete: if false;
     }
 
