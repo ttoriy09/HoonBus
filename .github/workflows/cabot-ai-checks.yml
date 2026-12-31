@@ -10,6 +10,7 @@ on:
     branches:
       - feature/cabot-ai-server
       - feature/ai-video-google-drive
+      - feature/firebase-foundation
   workflow_dispatch:
 
 permissions:
