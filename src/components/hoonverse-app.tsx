@@ -112,6 +112,17 @@ export function HoonverseApp({ initialCategory = "all", initialTab = "home", gen
   const [birthDate, setBirthDate] = useState("");
 
   const [category, setCategory] = useState(initialCategory);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("join") === "creator") {
+      setMode("signup");
+      setShowAuth(true);
+      setTab("home");
+      params.delete("join");
+      const query = params.toString();
+      window.history.replaceState(window.history.state, "", window.location.pathname + (query ? "?" + query : "") + window.location.hash);
+    }
+  }, []);
   const [search, setSearch] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchHistory, setSearchHistory] = useState<string[]>([]);
