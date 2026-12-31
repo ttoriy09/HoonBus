@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import type { FormEvent } from "react";
 import {
   collection, doc, getDoc, getDocs, limit, onSnapshot, query, runTransaction, serverTimestamp, setDoc, where
@@ -264,7 +265,7 @@ export default function AiVideoPage() {
   return (
     <main className="hv-ai-video-page">
       <header className="hv-ai-video-header">
-        <a href="/" className="hv-ai-video-back">← 훈버스 홈</a>
+        <Link href="/" className="hv-ai-video-back">← 훈버스 홈</Link>
         <span className="hv-ai-video-eyebrow">HOONVERSE CREATOR LAB</span>
         <h1>AI 비디오 스튜디오</h1>
         <p>Wan 2.2 오픈 모델로 텍스트 또는 시작 이미지에서 창작 영상을 만들어 보세요.</p>
@@ -274,7 +275,7 @@ export default function AiVideoPage() {
         <section className="hv-ai-video-panel">
           <h2>로그인이 필요합니다</h2>
           <p>훈버스에 로그인한 뒤 AI 영상 생성 기능을 이용할 수 있습니다.</p>
-          <a className="hv-ai-video-button primary" href="/">훈버스 홈에서 로그인하기</a>
+          <Link className="hv-ai-video-button primary" href="/">훈버스 홈에서 로그인하기</Link>
         </section>
       ) : (
         <>
