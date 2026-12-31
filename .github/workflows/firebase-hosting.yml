@@ -37,33 +37,9 @@ jobs:
           NEXT_PUBLIC_HOONVERSE_OPEN_SOURCE_AI_MODEL: ${{ vars.HOONVERSE_OPEN_SOURCE_AI_MODEL }}
         run: npm run build
 
-      - name: Type-check Firebase Cloud Functions
-        working-directory: functions
-        run: npm install && npm run build
-
-      - name: Type-check SEO Cloud Functions
-        working-directory: functions-seo
-        run: npm install && npm run build
-
-      - name: Type-check Colab image worker Functions
-        working-directory: functions-image
-        run: npm install && npm run build
-
-      - name: Deploy dynamic work pages and live sitemap
-        env:
-          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_HOONIVERSE_6DC53 }}
-        run: |
-          printf '%s' "$FIREBASE_SERVICE_ACCOUNT_JSON" > "$RUNNER_TEMP/firebase-service-account.json"
-          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/firebase-service-account.json"
-          npx --yes firebase-tools deploy --only functions:seo --project hooniverse-6dc53 --non-interactive --force
-      - name: Deploy Colab image worker Functions
-        env:
-          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_HOONIVERSE_6DC53 }}
-        run: |
-          printf '%s' "$FIREBASE_SERVICE_ACCOUNT_JSON" > "$RUNNER_TEMP/firebase-service-account.json"
-          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/firebase-service-account.json"
-          npx --yes firebase-tools deploy --only functions:image --project hooniverse-6dc53 --non-interactive --force
-
+      # Hosting-only deployment: do not deploy Cloud Functions, AI workers,
+      # Firestore/Storage rules, or CORS as part of routine UI releases.
+      # No video-generation AI provider is called by this workflow.
       - name: Deploy to Firebase Hosting
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
@@ -71,34 +47,3 @@ jobs:
           projectId: hooniverse-6dc53
           target: hooniverse-6dc53-22025
           channelId: live
-
-      - name: Deploy Firestore security rules
-        env:
-          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_HOONIVERSE_6DC53 }}
-        run: |
-          printf '%s' "$FIREBASE_SERVICE_ACCOUNT_JSON" > "$RUNNER_TEMP/firebase-service-account.json"
-          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/firebase-service-account.json"
-          npx --yes firebase-tools deploy --only firestore:rules,firestore:indexes --project hooniverse-6dc53 --non-interactive
-
-      - name: Deploy Firebase Storage security rules
-        continue-on-error: true
-        env:
-          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_HOONIVERSE_6DC53 }}
-        run: |
-          printf '%s' "$FIREBASE_SERVICE_ACCOUNT_JSON" > "$RUNNER_TEMP/firebase-service-account.json"
-          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/firebase-service-account.json"
-          npx --yes firebase-tools deploy --only storage --project hooniverse-6dc53 --non-interactive || echo "Storage rules deployment skipped: initialize the Storage bucket in Firebase Console first."
-
-      - name: Authenticate for Storage CORS configuration
-        continue-on-error: true
-        uses: google-github-actions/auth@v2
-        with:
-          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_HOONIVERSE_6DC53 }}
-
-      - name: Set up gcloud for Storage CORS
-        continue-on-error: true
-        uses: google-github-actions/setup-gcloud@v2
-
-      - name: Apply PDF reader CORS policy
-        continue-on-error: true
-        run: gcloud storage buckets update gs://hooniverse-6dc53.firebasestorage.app --cors-file=cors.json
