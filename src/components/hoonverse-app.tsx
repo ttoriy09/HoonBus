@@ -249,6 +249,7 @@ export function HoonverseApp({ initialCategory = "all", initialTab = "home", gen
 
     callbackWindow[callbackName] = (payload: unknown) => {
       if (!active) return;
+      window.clearTimeout(timeoutId);
       const data = payload as YoutubeSearchResponse;
       if (data && data.ok === true && Array.isArray(data.items)) {
         const validItems = data.items.filter((item) =>
