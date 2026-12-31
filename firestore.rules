@@ -298,6 +298,33 @@ service cloud.firestore {
       allow update: if false;
     }
 
+    match /aiVideoJobs/{jobId} {
+      allow read: if signedIn() && resource.data.ownerUid == request.auth.uid;
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.model == "Wan2.2-TI2V-5B"
+        && request.resource.data.mode in ["text-to-video", "image-to-video"]
+        && request.resource.data.prompt is string
+        && request.resource.data.prompt.size() > 0
+        && request.resource.data.prompt.size() <= 1200
+        && request.resource.data.status == "queued"
+        && request.resource.data.progress == 0
+        && request.resource.data.outputUrl == null
+        && request.resource.data.outputKey == null
+        && request.resource.data.attemptCount == 0
+        && ((request.resource.data.mode == "text-to-video" && request.resource.data.inputImageKey == null)
+          || (request.resource.data.mode == "image-to-video"
+            && request.resource.data.inputImageKey is string
+            && request.resource.data.inputImageKey.matches("^ai-video-input/" + request.auth.uid + "/.*$")));
+      allow update: if signedIn()
+        && resource.data.ownerUid == request.auth.uid
+        && resource.data.status == "completed"
+        && request.resource.data.status == resource.data.status
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["publishState", "updatedAt"])
+        && request.resource.data.publishState == "published";
+      allow delete: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
