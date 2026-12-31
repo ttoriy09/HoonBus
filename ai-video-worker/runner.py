@@ -51,6 +51,29 @@ def update_job(ref, **fields: Any) -> None:
     ref.update(fields)
 
 @transactional
+@transactional
+def release_slot_transaction(transaction, job_ref):
+    snapshot = job_ref.get(transaction=transaction)
+    if not snapshot.exists:
+        return False
+    data = snapshot.to_dict() or {}
+    if data.get("activeCountReleased") is True or data.get("status") not in {"completed", "failed", "cancelled"}:
+        return False
+    owner_uid = data.get("ownerUid")
+    if not isinstance(owner_uid, str) or not owner_uid:
+        return False
+    usage_ref = db.collection("aiVideoUsage").document(owner_uid)
+    usage_snapshot = usage_ref.get(transaction=transaction)
+    usage = usage_snapshot.to_dict() if usage_snapshot.exists else {}
+    active_count = max(0, int((usage or {}).get("activeJobs", 0)) - 1)
+    transaction.set(usage_ref, {"activeJobs": active_count, "updatedAt": firestore.SERVER_TIMESTAMP}, merge=True)
+    transaction.update(job_ref, {"activeCountReleased": True, "updatedAt": firestore.SERVER_TIMESTAMP})
+    return True
+
+def release_active_slot(job_ref) -> None:
+    release_slot_transaction(db.transaction(), job_ref)
+
+@transactional
 def claim_job(transaction, ref):
     snapshot = ref.get(transaction=transaction)
     if not snapshot.exists:
@@ -97,6 +120,7 @@ def recover_interrupted_jobs() -> None:
             update_job(ref, status="queued", progress=0, workerId=None, errorCode="worker_interrupted")
         else:
             update_job(ref, status="failed", progress=0, workerId=None, errorCode="worker_interrupted")
+            release_active_slot(ref)
 
 def run_generation(job: dict[str, Any], job_id: str, work_dir: Path) -> Path:
     prompt = str(job.get("prompt", "")).strip()
@@ -167,7 +191,7 @@ def process_job(ref, job: dict[str, Any]) -> None:
             output_key = f"ai-video-output/{job['ownerUid']}/{job_id}.mp4"
             r2.upload_file(
                 str(output_file), R2_BUCKET, output_key,
-                ExtraArgs={"ContentType": "video/mp4", "CacheControl": "public, max-age=31536000"},
+                ExtraArgs={"ContentType": "video/mp4", "CacheControl": "private, no-store"},
             )
             update_job(
                 ref,
@@ -181,8 +205,16 @@ def process_job(ref, job: dict[str, Any]) -> None:
                 publishState="private",
             )
             log.info("Completed job %s", job_id)
+            try:
+                release_active_slot(ref)
+            except Exception:
+                log.exception("Could not release active job slot for %s", job_id)
         except subprocess.TimeoutExpired:
             update_job(ref, status="failed", progress=0, errorCode="generation_timeout", workerId=WORKER_ID)
+            try:
+                release_active_slot(ref)
+            except Exception:
+                log.exception("Could not release active job slot for %s", job_id)
         except Exception as error:
             code = str(error)[:80] or "generation_failed"
             attempts = int(job.get("attemptCount", 1))
@@ -190,6 +222,10 @@ def process_job(ref, job: dict[str, Any]) -> None:
                 update_job(ref, status="queued", progress=0, errorCode=code, workerId=None)
             else:
                 update_job(ref, status="failed", progress=0, errorCode=code, workerId=WORKER_ID)
+                try:
+                    release_active_slot(ref)
+                except Exception:
+                    log.exception("Could not release active job slot for %s", job_id)
             log.exception("Job %s failed (%s)", job_id, code)
 
 def main() -> None:
