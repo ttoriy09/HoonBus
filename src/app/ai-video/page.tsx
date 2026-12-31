@@ -6,7 +6,8 @@ import {
   collection, doc, getDoc, getDocs, limit, onSnapshot, query, serverTimestamp, setDoc, where
 } from "firebase/firestore";
 import { onAuthStateChanged, type User } from "firebase/auth";
-import { auth, db } from "@/lib/firebase";
+import { auth, db, storage } from "@/lib/firebase";
+import { getDownloadURL, ref, uploadBytesResumable } from "firebase/storage";
 
 type ChannelOption = { id: string; name: string; ownerUid: string };
 type VideoJob = {
@@ -16,7 +17,6 @@ type VideoJob = {
   prompt: string;
   status: "queued" | "processing" | "completed" | "failed" | "cancelled";
   progress?: number;
-  outputUrl?: string | null;
   outputKey?: string | null;
   errorCode?: string | null;
   createdAt?: { seconds: number };
@@ -30,6 +30,7 @@ export default function AiVideoPage() {
   const [authReady, setAuthReady] = useState(false);
   const [channels, setChannels] = useState<ChannelOption[]>([]);
   const [jobs, setJobs] = useState<VideoJob[]>([]);
+  const [downloadUrls, setDownloadUrls] = useState<Record<string, string>>({});
   const [channelId, setChannelId] = useState("");
   const [prompt, setPrompt] = useState("");
   const [imageFile, setImageFile] = useState<File | null>(null);
@@ -72,6 +73,26 @@ export default function AiVideoPage() {
       setJobs(items);
     }, () => setNotice("AI 영상 작업 목록을 불러오지 못했습니다. Firestore 규칙을 확인해 주세요."));
   }, [user]);
+
+  useEffect(() => {
+    if (!user || !uploadEndpoint) return;
+    const pending = jobs.filter((job) => job.status === "completed" && job.outputKey && !downloadUrls[job.id]);
+    pending.forEach(async (job) => {
+      try {
+        const token = await user.getIdToken();
+        const response = await fetch(uploadEndpoint + "/download-url", {
+          method: "POST",
+          headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+          body: JSON.stringify({ key: job.outputKey }),
+        });
+        if (!response.ok) return;
+        const payload = await response.json() as { url?: string };
+        if (payload.url) setDownloadUrls((current) => ({ ...current, [job.id]: payload.url! }));
+      } catch {
+        // A signed preview link can be requested again after a later state change or page refresh.
+      }
+    });
+  }, [jobs, user, downloadUrls]);
 
   useEffect(() => {
     if (!imageFile) { setImagePreview(""); return; }
@@ -141,7 +162,7 @@ export default function AiVideoPage() {
   }
 
   async function publishJob(job: VideoJob, destination: "shorts" | "anime") {
-    if (!user || !db || !job.outputUrl || !channelId) {
+    if (!user || !db || !job.outputKey || !channelId) {
       setNotice("게시할 영상과 내 채널을 먼저 확인해 주세요.");
       return;
     }
@@ -155,17 +176,28 @@ export default function AiVideoPage() {
     try {
       const profile = await getDoc(doc(db, "users", user.uid));
       const isKids = profile.data()?.kidsAccountStatus === "approved";
+      if (!storage) throw new Error("firebase-storage-unavailable");
+      const previewUrl = downloadUrls[job.id];
+      if (!previewUrl) throw new Error("preview-link-not-ready");
+      const downloadResponse = await fetch(previewUrl);
+      if (!downloadResponse.ok) throw new Error("video-download-failed");
+      const videoBlob = await downloadResponse.blob();
+      if (!videoBlob.size || videoBlob.size > 310 * 1024 * 1024) throw new Error("video-file-size-invalid");
       const moderationNote = isKids
         ? "키즈 크리에이터 작품은 별도 운영자 검수 후 공개됩니다."
         : "AI 생성 영상입니다. 운영자 검수 후 공개됩니다.";
       const title = job.prompt.trim().slice(0, 80) || "AI 생성 영상";
       if (destination === "shorts") {
         const shortRef = doc(collection(db, "shorts"));
+        const storagePath = `users/${user.uid}/shorts/${shortRef.id}-ai-video.mp4`;
+        const mediaRef = ref(storage, storagePath);
+        await uploadBytesResumable(mediaRef, videoBlob, { contentType: "video/mp4" });
+        const videoURL = await getDownloadURL(mediaRef);
         await setDoc(shortRef, {
           title,
           caption: job.prompt.slice(0, 500),
-          videoURL: job.outputUrl,
-          storagePath: job.outputKey ? `r2://${job.outputKey}` : "",
+          videoURL,
+          storagePath,
           ownerUid: user.uid,
           ownerName: user.displayName || "크리에이터",
           channelId: selectedChannel.id,
@@ -183,6 +215,10 @@ export default function AiVideoPage() {
         });
       } else {
         const workRef = doc(collection(db, "works"));
+        const storagePath = `users/${user.uid}/works/${workRef.id}-ai-video.mp4`;
+        const mediaRef = ref(storage, storagePath);
+        await uploadBytesResumable(mediaRef, videoBlob, { contentType: "video/mp4" });
+        const videoURL = await getDownloadURL(mediaRef);
         await setDoc(workRef, {
           title,
           description: job.prompt.slice(0, 500),
@@ -192,8 +228,8 @@ export default function AiVideoPage() {
           channelName: selectedChannel.name,
           ownerUid: user.uid,
           ownerName: user.displayName || "크리에이터",
-          fileUrl: job.outputUrl,
-          storagePath: job.outputKey ? `r2://${job.outputKey}` : "",
+          fileUrl: videoURL,
+          storagePath,
           fileType: "video/mp4",
           youtubeId: "",
           thumbnailURL: "",
@@ -272,13 +308,12 @@ export default function AiVideoPage() {
                     {job.status === "failed" && <small className="hv-ai-video-error">오류 코드: {job.errorCode || "generation_failed"} · GPU 워커가 다시 실행된 뒤 재요청할 수 있습니다.</small>}
                     {job.status === "completed" && job.outputUrl && (
                       <>
-                        <video src={job.outputUrl} controls playsInline preload="metadata" />
-                        <a className="hv-ai-video-download" href={job.outputUrl} target="_blank" rel="noreferrer">영상 열기 / 저장 ↗</a>
+                        {downloadUrls[job.id] ? <><video src={downloadUrls[job.id]} controls playsInline preload="metadata" /><a className="hv-ai-video-download" href={downloadUrls[job.id]} target="_blank" rel="noreferrer">임시 영상 링크 열기 ↗</a></> : <p className="hv-ai-video-hint">보안 미리보기 링크를 준비하고 있습니다…</p> }
                         <div className="hv-ai-video-publish">
                           <label className="hv-ai-video-label">게시할 내 채널<select value={channelId} onChange={(event) => setChannelId(event.target.value)}><option value="">채널 선택</option>{channels.map((channel) => <option value={channel.id} key={channel.id}>{channel.name}</option>)}</select></label>
                           <label className="hv-ai-video-rights"><input type="checkbox" checked={rightsConfirmed} onChange={(event) => setRightsConfirmed(event.target.checked)} /> 입력 이미지와 프롬프트, 생성 결과에 대해 필요한 이용 권리를 확인했으며 타인의 권리를 침해하지 않습니다.</label>
                           <div className="hv-ai-video-actions">
-                            <button type="button" className="hv-ai-video-button" disabled={publishingId === job.id || !channelId || !rightsConfirmed} onClick={() => publishJob(job, "shorts")}>숏카 게시</button>
+                            <button type="button" className="hv-ai-video-button" disabled={publishingId === job.id || !channelId || !rightsConfirmed || !downloadUrls[job.id]} onClick={() => publishJob(job, "shorts")}>숏카 게시</button>
                             <button type="button" className="hv-ai-video-button" disabled={publishingId === job.id || !channelId || !rightsConfirmed} onClick={() => publishJob(job, "anime")}>창작 애니 게시</button>
                           </div>
                           <small>게시물은 기본적으로 비공개 검수 대기 상태이며 운영자 승인 후 공개됩니다{kidsCreator ? " (키즈 계정 별도 검수 적용)" : ""}.</small>
