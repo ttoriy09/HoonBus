@@ -24,8 +24,8 @@ export default function CreatorJoinPage() {
       <section className="hv-intro-hero">
         <span className="hv-intro-kicker">HOONVERSE · CREATOR RECRUITMENT 01</span>
         <h1>당신의 상상이<br/><em>훈버스의 첫 번째 별이 됩니다!</em></h1>
-        <p>훈버스의 시작을 함께할 제1기 크리에이터를 모집합니다. 나만의 작품을 공개하고, 나만의 채널에서 시청자와 소통해 보세요.</p>
-        <Link href="/?join=creator" className="hv-intro-cta">훈버스에서 크리에이터 시작하기 <span>→</span></Link>
+        <p>훈버스의 시작을 함께할 제1기 크리에이터를 모집합니다. 별도의 신청서 제출 없이 계정을 만든 뒤 MY 메뉴에서 채널을 개설하고 첫 작품을 올리면 창작 활동을 시작할 수 있습니다.</p>
+        <Link href="/?join=creator" className="hv-intro-cta">계정 만들고 크리에이터 시작하기 <span>→</span></Link>
         <div className="hv-intro-orbit"><div>H<span>✦</span></div><i>CREATE · SHARE · CONNECT</i></div>
       </section>
       <section className="hv-intro-section">
@@ -39,7 +39,7 @@ export default function CreatorJoinPage() {
         <span className="hv-intro-kicker">HOW TO JOIN</span>
         <h2>참여 방법</h2>
         <div className="hv-intro-pills"><span>1. 훈버스 계정 가입</span><span>2. MY 메뉴에서 채널 개설</span><span>3. 작품 업로드</span><span>4. 시청자와 소통</span></div>
-        <p>가입 후 MY 메뉴에서 채널을 만들고, 작품 업로드 메뉴에서 공개 범위와 콘텐츠 정보를 설정할 수 있습니다. 본인이 만들었거나 게시 권리를 보유한 작품만 등록해 주세요.</p>
+        <p>현재 제1기 모집은 별도 심사형 신청서가 아닌 크리에이터 시작 안내입니다. 계정 가입 → MY 메뉴에서 채널 개설 → 작품 업로드 순서로 진행해 주세요. 본인이 만들었거나 게시 권리를 보유한 작품만 등록해 주세요.</p>
       </section>
       <section className="hv-intro-safety">
         <span className="hv-intro-kicker">SAFE CREATION</span>
