@@ -34,3 +34,17 @@ This service is an inference worker, not a public browser API. In production, ke
 - No persistence; conversation storage belongs to the application/gateway layer.
 - No public deployment or Colab tunnel configuration.
 - GPU compatibility and memory must be measured on the target runtime before choosing 8B or 14B as default.
+
+
+## Firebase gateway connection
+
+The CABOT browser UI calls Firebase Callable Functions named `cabotServerStatus` and `cabotChat`. The Functions gateway then calls this API server-to-server. The inference service must be reachable from Firebase over HTTPS.
+
+Before deploying the Functions gateway, configure these Firebase Functions secrets through a trusted private terminal or deployment environment:
+
+- `CABOT_INFERENCE_URL`: HTTPS base URL for this server, without a trailing slash.
+- `CABOT_API_TOKEN`: the exact same secret value configured as this server's `CABOT_API_TOKEN`.
+
+Use `firebase functions:secrets:set CABOT_INFERENCE_URL` and `firebase functions:secrets:set CABOT_API_TOKEN`; enter values only at the private CLI prompts. Never paste secret values into source code, GitHub commits, chat messages, or browser-visible environment variables. Deploy the Functions codebase after both secrets are configured.
+
+A Colab `localhost` address is not reachable by Firebase. Do not treat a temporary notebook runtime as a permanent production endpoint. A real HTTPS inference host and a running GGUF model are required before the chat can return answers.
