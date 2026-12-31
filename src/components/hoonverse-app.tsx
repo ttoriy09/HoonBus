@@ -63,7 +63,7 @@ async function extractVideoFrames(videoFile: File): Promise<string[]> {
 function CreatorRecruitmentBanner() {
   return (
     <section className="hv-creator-banner" aria-label="훈버스 크리에이터 제1기 모집">
-      <a href="/creator-join/" className="hv-creator-banner-link">
+      <Link href="/creator-join/" className="hv-creator-banner-link">
         <img src="/sponsor-banner-01.webp" alt="훈버스 크리에이터 제1기 모집 배너 원본 이미지" onError={(event) => { event.currentTarget.style.display = "none"; }} />
         <span className="hv-creator-banner-shade" />
         <span className="hv-creator-banner-copy">
@@ -73,7 +73,7 @@ function CreatorRecruitmentBanner() {
           <b>제1기 크리에이터 지원하기 <i>→</i></b>
         </span>
         <span className="hv-creator-banner-ad">AD · 자체 제작 광고</span>
-      </a>
+      </Link>
     </section>
   );
 }
@@ -115,15 +115,21 @@ export function HoonverseApp({ initialCategory = "all", initialTab = "home", gen
   const [category, setCategory] = useState(initialCategory);
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (params.get("join") === "creator") {
+    if (params.get("join") !== "creator" || !authReady) return;
+    if (user) {
+      setTab("my");
+      setSelected(null);
+      setSelectedChannelId(null);
+      setNotice("이미 로그인되어 있습니다. MY 메뉴에서 채널을 개설하면 크리에이터 활동을 시작할 수 있어요.");
+    } else {
       setMode("signup");
       setShowAuth(true);
       setTab("home");
-      params.delete("join");
-      const query = params.toString();
-      window.history.replaceState(window.history.state, "", window.location.pathname + (query ? "?" + query : "") + window.location.hash);
     }
-  }, []);
+    params.delete("join");
+    const query = params.toString();
+    window.history.replaceState(window.history.state, "", window.location.pathname + (query ? "?" + query : "") + window.location.hash);
+  }, [authReady, user]);
   const [search, setSearch] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchHistory, setSearchHistory] = useState<string[]>([]);
@@ -598,7 +604,8 @@ export function HoonverseApp({ initialCategory = "all", initialTab = "home", gen
           }
         }
         setPolicyConsent(false); setBirthDate("");
-        setNotice(verificationSent ? "가입이 완료되었습니다. 이메일로 보낸 인증 링크를 눌러 이메일 인증을 마쳐 주세요." : "가입은 완료되었지만 인증 메일을 보내지 못했습니다. MY 페이지에서 인증 메일을 다시 요청해 주세요.");
+        setNotice(verificationSent ? "가입이 완료되었습니다. MY 메뉴로 이동했어요. 채널 만들기에서 크리에이터 활동을 시작하고, 이메일 인증도 마쳐 주세요." : "가입이 완료되었습니다. MY 메뉴에서 채널 만들기로 이동했어요. 이메일 인증은 MY 페이지에서 다시 요청해 주세요.");
+        setTab("my"); setSelected(null); setSelectedChannelId(null);
         setSignupStep(1); setConfirmSignupPassword("");
       } else {
         await signInWithEmailAndPassword(auth, authEmail.trim(), authPassword);
@@ -1257,7 +1264,7 @@ export function HoonverseApp({ initialCategory = "all", initialTab = "home", gen
           {selected.youtubeId ? <div className="hv-embed-frame"><iframe src={`https://www.youtube-nocookie.com/embed/${selected.youtubeId}?rel=0&modestbranding=1`} title={selected.title} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowFullScreen /> </div> :
             selected.fileType === "application/pdf" ? <HoonversePdfReader src={selected.fileUrl ?? ""} storagePath={selected.storagePath} title={selected.title} /> :
             selected.category === "music" ? <HoonverseMusicPlayer src={selected.fileUrl ?? ""} title={selected.title} cover={selected.thumbnailURL} /> :
-            selected.fileUrl ? <HoonverseVideoPlayer src={selected.fileUrl} title={selected.title} poster={selected.thumbnailURL} recommendations={works.filter(work=>work.id!==selected.id&&work.published===true&&work.visibility==="public"&&(work.category==="anime"||work.category==="movie")&&Boolean(work.fileUrl)&&(!kidsMode||(work.kidsSafe===true&&work.moderationStatus==="approved"))).sort((x,y)=>Number(y.viewsCount??0)-Number(x.viewsCount??0)).slice(0,4)} onSelectRecommendation={(id)=>{const next=works.find(work=>work.id===id);if(next)setSelected(next);}} onBrowse={()=>{setSelected(null);setTab("home");}} /> :
+            selected.fileUrl ? <HoonverseVideoPlayer src={selected.fileUrl} title={selected.title} poster={selected.thumbnailURL} kidsMode={kidsMode} recommendations={works.filter(work=>work.id!==selected.id&&work.published===true&&work.visibility==="public"&&(work.category==="anime"||work.category==="movie")&&Boolean(work.fileUrl)&&(!kidsMode||(work.kidsSafe===true&&work.moderationStatus==="approved"))).sort((x,y)=>Number(y.viewsCount??0)-Number(x.viewsCount??0)).slice(0,4)} onSelectRecommendation={(id)=>{const next=works.find(work=>work.id===id);if(next)setSelected(next);}} onBrowse={()=>{setSelected(null);setTab("home");}} /> :
             <div className="hv-player-empty">재생할 영상 파일이 연결되어 있지 않습니다.</div>}
         </div>
         <span className="hv-eyebrow">{categoryName[selected.category]}</span><h1>{selected.title}</h1><button className="hv-detail-expand" type="button" aria-expanded={workDetailsExpanded} onClick={() => setWorkDetailsExpanded((v) => !v)}>{workDetailsExpanded ? "설명 접기 ⌃" : "작품 설명 펼치기 ⌄"}</button>{workDetailsExpanded && <div className="hv-work-description"><p>{selected.description}</p><div className="hv-stat-grid"><article><b>조회수</b><strong>{Number(selected.viewsCount ?? 0).toLocaleString("ko-KR")}회</strong></article><article><b>좋아요</b><strong>{workLikeCount.toLocaleString("ko-KR")}</strong></article><article><b>싫어요</b><strong>{workDislikeCount.toLocaleString("ko-KR")}</strong></article><article><b>업로드 날짜</b><strong>{selected.createdAt?.seconds ? new Date(selected.createdAt.seconds * 1000).toLocaleDateString("ko-KR") : "정보 없음"}</strong></article><article><b>AI 사용 여부</b><strong>{selected.aiUsed ? "사용" : "미사용"}</strong></article><article><b>공개 범위</b><strong>{selected.visibility === "private" ? "비공개" : selected.visibility === "unlisted" ? "일부 공개" : "공개"}</strong></article></div></div>}
