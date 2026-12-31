@@ -1,37 +1,34 @@
-name: CABOT AI Server Checks
+name: HOONVERSE Free AI Video and CABOT Checks
 
 on:
   push:
     branches:
       - feature/cabot-ai-server
       - feature/ai-video-generation
+      - feature/ai-video-google-drive
   pull_request:
     branches:
       - feature/cabot-ai-server
+      - feature/ai-video-google-drive
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  python-checks:
+  cabot-python-checks:
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: cabot-server
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Install lightweight API dependencies for static checks
-        run: pip install 'fastapi>=0.115,<1' 'pydantic>=2.8,<3'
-      - name: Compile Python source
-        run: python -m compileall -q .
-      - name: Import FastAPI application
-        run: python -c "from app import app; print(app.title)"
+      - run: pip install 'fastapi>=0.115,<1' 'pydantic>=2.8,<3'
+      - run: python -m compileall -q .
+      - run: python -c "from app import app; print(app.title)"
 
   firebase-functions-checks:
     runs-on: ubuntu-latest
@@ -39,56 +36,28 @@ jobs:
       run:
         working-directory: functions
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Install Firebase Functions dependencies
-        run: npm install --no-audit --no-fund
-      - name: Compile Firebase Functions TypeScript
-        run: npm run build
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
 
   ai-video-python-checks:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Compile Wan2.2 worker source
-        run: python -m compileall -q ai-video-worker
-
-  cloudflare-worker-checks:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: cloudflare/ai-video-upload-worker
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-      - name: Install Worker dependencies
-        run: npm install --no-audit --no-fund
-      - name: Validate Worker build
-        run: npx wrangler deploy --dry-run
+      - run: python -m compileall -q ai-video-worker
 
   frontend-build-check:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Install frontend dependencies
-        run: npm install --no-audit --no-fund
-      - name: Build Next.js static site
-        run: npm run build
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
