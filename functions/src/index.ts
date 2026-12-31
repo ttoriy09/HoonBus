@@ -169,7 +169,7 @@ const CABOT_INFERENCE_URL = defineSecret("CABOT_INFERENCE_URL");
 const CABOT_API_TOKEN = defineSecret("CABOT_API_TOKEN");
 
 async function callCabotInference(path: string, body?: Record<string, unknown>) {
-  const baseUrl = CABOT_INFERENCE_URL.value().replace(/\\/$/, "");
+  const baseUrl = CABOT_INFERENCE_URL.value().replace(/\/$/, "");
   const token = CABOT_API_TOKEN.value();
   if (!baseUrl || !token) throw new HttpsError("unavailable", "캐봇 추론 서버 설정이 아직 완료되지 않았습니다.");
   let response: Response;
