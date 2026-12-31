@@ -51,7 +51,6 @@ def update_job(ref, **fields: Any) -> None:
     ref.update(fields)
 
 @transactional
-@transactional
 def release_slot_transaction(transaction, job_ref):
     snapshot = job_ref.get(transaction=transaction)
     if not snapshot.exists:
