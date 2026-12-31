@@ -1236,7 +1236,6 @@ export function HoonverseApp({ initialCategory = "all", initialTab = "home", gen
       </header>
       {kidsMode && <div className="hv-kids-banner"><b>🧸 훈버스 키즈 🌈✨ 🐻 🐰</b><span>운영자 검수를 통과한 아동용 콘텐츠만 표시합니다.</span><button className="hv-button" onClick={() => setKidsMode(false)}>일반 모드로 나가기</button></div>}
       {!kidsMode && <nav className="hv-mobile-genre-nav" aria-label="장르별 바로가기"><a href="/anime/">애니메이션</a><a href="/movies/">영화</a><a href="/books/">PDF 도서</a><a href="/music/">뮤직온</a></nav>}
-      {tab === "home" && genreTitle && <div className="hv-genre-page-intro"><span className="hv-eyebrow">HOONVERSE GENRE</span><h1>{genreTitle}</h1><p>{genreDescription}</p><a href="/">전체 라이브러리 보기 ↗</a></div>}
 
       {notice && <button className="hv-notice" onClick={() => setNotice("")}>{notice}　×</button>}
 
