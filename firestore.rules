@@ -333,10 +333,11 @@ service cloud.firestore {
           || (exists(/databases/$(database)/documents/aiVideoUsage/$(request.auth.uid))
             && getAfter(/databases/$(database)/documents/aiVideoUsage/$(request.auth.uid)).data.activeJobs
               == get(/databases/$(database)/documents/aiVideoUsage/$(request.auth.uid)).data.activeJobs + 1))
-        && ((request.resource.data.mode == "text-to-video" && request.resource.data.inputImageKey == null)
+        && request.resource.data.inputImageKey == null
+        && ((request.resource.data.mode == "text-to-video" && request.resource.data.inputDrivePath == null)
           || (request.resource.data.mode == "image-to-video"
-            && request.resource.data.inputImageKey is string
-            && request.resource.data.inputImageKey.matches("^ai-video-input/" + request.auth.uid + "/.*$")));
+            && request.resource.data.inputDrivePath is string
+            && request.resource.data.inputDrivePath.matches("^[A-Za-z0-9][A-Za-z0-9._ -]{0,179}\\.(png|jpg|jpeg|webp)$")));
       allow update: if signedIn()
         && resource.data.ownerUid == request.auth.uid
         && resource.data.status == "completed"
