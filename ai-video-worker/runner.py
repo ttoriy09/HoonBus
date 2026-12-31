@@ -5,6 +5,7 @@ import json
 import logging
 import os
 import subprocess
+import shutil
 import tempfile
 import time
 import uuid
