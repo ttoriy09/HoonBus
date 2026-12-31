@@ -36,7 +36,7 @@ type ShortVideo = { id: string; title: string; caption: string; videoURL: string
 type ChannelPost = { id: string; channelId: string; ownerUid: string; text: string; viewsCount?: number; fileUrl?: string; fileName?: string; fileType?: string; storagePath?: string; visibility: "public" | "private"; createdAt?: { seconds: number } };
 type YoutubeSearchItem = { videoId: string; title: string; description: string; channelTitle: string; publishedAt: string; thumbnail: string };
 type YoutubeSearchResponse = { ok: boolean; error?: string; message?: string; items?: YoutubeSearchItem[] };
-const YOUTUBE_PROXY_URL = "https://script.google.com/macros/s/AKfycbyqbb0RqcdGzLu4TWzGzOnigx5JdRANGP2ycCQsRw-k_nZ_pQAez_N3tTNmypAmKkiI/exec";
+const YOUTUBE_PROXY_URL = "https://script.google.com/macros/s/AKfycby5UqX2FmOeR5WaxSiVipBwAXR8331ne1t5RHweSloEb5V5zYzibpMs_d0ezzU-Ivaf/exec";
 
 
 const categories = [{ id: "all", label: "전체" }, { id: "anime", label: "✧ 창작 애니" }, { id: "movie", label: "▣ 창작 영화" }, { id: "book", label: "▤ PDF 도서" }, { id: "music", label: "♫ 음악" }];
