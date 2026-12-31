@@ -6,8 +6,7 @@ import {
   collection, doc, getDoc, getDocs, limit, onSnapshot, query, serverTimestamp, setDoc, where
 } from "firebase/firestore";
 import { onAuthStateChanged, type User } from "firebase/auth";
-import { auth, db, storage } from "@/lib/firebase";
-import { getDownloadURL, ref, uploadBytesResumable } from "firebase/storage";
+import { auth, db } from "@/lib/firebase";
 
 type ChannelOption = { id: string; name: string; ownerUid: string };
 type VideoJob = {
@@ -176,23 +175,14 @@ export default function AiVideoPage() {
     try {
       const profile = await getDoc(doc(db, "users", user.uid));
       const isKids = profile.data()?.kidsAccountStatus === "approved";
-      if (!storage) throw new Error("firebase-storage-unavailable");
-      const previewUrl = downloadUrls[job.id];
-      if (!previewUrl) throw new Error("preview-link-not-ready");
-      const downloadResponse = await fetch(previewUrl);
-      if (!downloadResponse.ok) throw new Error("video-download-failed");
-      const videoBlob = await downloadResponse.blob();
-      if (!videoBlob.size || videoBlob.size > 310 * 1024 * 1024) throw new Error("video-file-size-invalid");
       const moderationNote = isKids
         ? "키즈 크리에이터 작품은 별도 운영자 검수 후 공개됩니다."
         : "AI 생성 영상입니다. 운영자 검수 후 공개됩니다.";
       const title = job.prompt.trim().slice(0, 80) || "AI 생성 영상";
       if (destination === "shorts") {
         const shortRef = doc(collection(db, "shorts"));
-        const storagePath = `users/${user.uid}/shorts/${shortRef.id}-ai-video.mp4`;
-        const mediaRef = ref(storage, storagePath);
-        await uploadBytesResumable(mediaRef, videoBlob, { contentType: "video/mp4" });
-        const videoURL = await getDownloadURL(mediaRef);
+        const storagePath = `r2://${job.outputKey}`;
+        const videoURL = `${uploadEndpoint}/public/shorts/${shortRef.id}`;
         await setDoc(shortRef, {
           title,
           caption: job.prompt.slice(0, 500),
@@ -210,15 +200,15 @@ export default function AiVideoPage() {
           moderationStatus: "manual_review",
           moderationNote,
           aiUsed: true,
+          aiUsed: true,
           aiVideoJobId: job.id,
+          aiVideoOutputKey: job.outputKey,
           createdAt: serverTimestamp(),
         });
       } else {
         const workRef = doc(collection(db, "works"));
-        const storagePath = `users/${user.uid}/works/${workRef.id}-ai-video.mp4`;
-        const mediaRef = ref(storage, storagePath);
-        await uploadBytesResumable(mediaRef, videoBlob, { contentType: "video/mp4" });
-        const videoURL = await getDownloadURL(mediaRef);
+        const storagePath = `r2://${job.outputKey}`;
+        const videoURL = `${uploadEndpoint}/public/works/${workRef.id}`;
         await setDoc(workRef, {
           title,
           description: job.prompt.slice(0, 500),
@@ -245,10 +235,11 @@ export default function AiVideoPage() {
           copyrightReviewStatus: "precheck-pending",
           copyrightReviewNote: "창작자 권리 확인 완료. 운영자 검수 대기 중입니다.",
           aiVideoJobId: job.id,
+          aiVideoOutputKey: job.outputKey,
           createdAt: serverTimestamp(),
         });
       }
-      await setDoc(doc(db, "aiVideoJobs", job.id), { publishState: "published", updatedAt: serverTimestamp() }, { merge: true });
+      await setDoc(doc(db, "aiVideoJobs", job.id), { publishState: "submitted", updatedAt: serverTimestamp() }, { merge: true });
       setRightsConfirmed(false);
       setNotice(destination === "shorts"
         ? "숏카 게시물이 운영자 검수 대기 상태로 등록되었습니다."
@@ -276,7 +267,7 @@ export default function AiVideoPage() {
         <section className="hv-ai-video-panel">
           <h2>로그인이 필요합니다</h2>
           <p>훈버스에 로그인한 뒤 AI 영상 생성 기능을 이용할 수 있습니다.</p>
-          <a className="hv-ai-video-button primary" href="/?auth=login">훈버스 로그인</a>
+          <a className="hv-ai-video-button primary" href="/">훈버스 홈에서 로그인하기</a>
         </section>
       ) : (
         <>
@@ -306,7 +297,7 @@ export default function AiVideoPage() {
                     <p>{job.prompt}</p>
                     {(job.status === "queued" || job.status === "processing") && <div className="hv-ai-video-progress"><i style={{ width: `${Math.max(5, Math.min(100, job.progress ?? 5))}%` }} /></div>}
                     {job.status === "failed" && <small className="hv-ai-video-error">오류 코드: {job.errorCode || "generation_failed"} · GPU 워커가 다시 실행된 뒤 재요청할 수 있습니다.</small>}
-                    {job.status === "completed" && job.outputUrl && (
+                    {job.status === "completed" && job.outputKey && (
                       <>
                         {downloadUrls[job.id] ? <><video src={downloadUrls[job.id]} controls playsInline preload="metadata" /><a className="hv-ai-video-download" href={downloadUrls[job.id]} target="_blank" rel="noreferrer">임시 영상 링크 열기 ↗</a></> : <p className="hv-ai-video-hint">보안 미리보기 링크를 준비하고 있습니다…</p> }
                         <div className="hv-ai-video-publish">
