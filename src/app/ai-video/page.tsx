@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import {
-  collection, doc, getDoc, getDocs, limit, onSnapshot, query, serverTimestamp, setDoc, where
+  collection, doc, getDoc, getDocs, limit, onSnapshot, query, runTransaction, serverTimestamp, setDoc, where
 } from "firebase/firestore";
 import { onAuthStateChanged, type User } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
@@ -131,7 +131,13 @@ export default function AiVideoPage() {
         inputImageKey = payload.key;
       }
       const jobRef = doc(collection(db, "aiVideoJobs"));
-      await setDoc(jobRef, {
+      const usageRef = doc(db, "aiVideoUsage", user.uid);
+      await runTransaction(db, async (transaction) => {
+        const usageSnapshot = await transaction.get(usageRef);
+        const activeCount = Number(usageSnapshot.data()?.activeJobs ?? 0);
+        if (activeCount >= 2) throw new Error("active-job-limit");
+        transaction.set(usageRef, { activeJobs: activeCount + 1, updatedAt: serverTimestamp() }, { merge: true });
+        transaction.set(jobRef, {
         ownerUid: user.uid,
         mode: inputImageKey ? "image-to-video" : "text-to-video",
         model: "Wan2.2-TI2V-5B",
@@ -145,8 +151,10 @@ export default function AiVideoPage() {
         attemptCount: 0,
         workerId: null,
         publishState: "private",
+        activeCountReleased: false,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
+        });
       });
       setPrompt("");
       setImageFile(null);
