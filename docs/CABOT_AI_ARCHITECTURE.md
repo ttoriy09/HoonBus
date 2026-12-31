@@ -33,7 +33,7 @@
 | 계층 | 초기 기술 | 책임 |
 |---|---|---|
 | 사용자 인터페이스 | 기존 Next.js 캐봇 화면 | 대화 UI, 첨부 자료, 상태 표시 |
-| 인증/게이트웨이 | Firebase Auth + Callable Function | ID 토큰 검증, 권한/요청량 제한, 모델 서버 호출 |
+| 인증/게이트웨이 | Firebase Auth + Callable Function (`cabotServerStatus`, `cabotChat`) | ID 토큰 검증, 요청량 제한, 모델 서버 호출 |
 | 추론 API | Python + FastAPI | 모델 요청 검증, 추론, 응답 정규화 |
 | 추론 엔진 | llama.cpp / llama-cpp-python | GGUF 모델 실행 |
 | 모델 | Qwen3-14B Q4_K_M, 대체 Qwen3-8B Q4_K_M | 한국어 대화와 도구 호출의 기반 |
@@ -117,3 +117,26 @@ Colab 무료 런타임은 GPU 종류와 사용량이 보장되지 않고 세션�
 - Qwen3-8B-GGUF: https://huggingface.co/Qwen/Qwen3-8B-GGUF
 - llama.cpp server: https://github.com/ggml-org/llama.cpp/tree/master/tools/server
 - Google Colab FAQ: https://research.google.com/colaboratory/faq.html
+
+
+## 10. UI 연결 구현 상태 (2026-12-31)
+
+기존 `src/app/chatbot/page.tsx`의 대화 UI와 브라우저 WebLLM 모델 호출부를 Firebase Callable Functions 기반으로 전환했다.
+
+- `cabotServerStatus`: 로그인 여부를 확인한 뒤 추론 서버의 `/healthz` 상태를 반환
+- `cabotChat`: 로그인 사용자 요청 검증, 메시지 개수/길이 제한, 사용자별 분당 요청 제한 후 추론 서버에 전달
+- 추론 서버 URL과 Bearer 토큰은 Firebase Functions Secret으로만 읽으며 브라우저 번들에 포함하지 않음
+- 대화 기록은 기존 브라우저 로컬 저장 방식을 유지
+- UI 연결 상태 및 서버 오류를 화면에 표시
+- GitHub Actions에 Firebase Functions TypeScript 컴파일 검사를 추가
+
+### 실제 연결에 필요한 운영 설정
+
+배포 전에 추론 서버를 HTTPS로 실행할 수 있는 호스트에 올리고, 다음 Firebase Functions Secret을 안전한 비공개 입력창에서 설정해야 한다.
+
+- `CABOT_INFERENCE_URL`: 추론 서버의 HTTPS 기본 주소 (끝에 슬래시 없이)
+- `CABOT_API_TOKEN`: 추론 서버의 `CABOT_API_TOKEN`과 일치하는 강한 무작위 비밀 값
+
+그 다음 Functions를 배포해야 한다. 이 두 값은 Git 저장소, 채팅 메시지, 브라우저 환경변수에 커밋하지 않는다. Colab의 localhost 주소만으로는 Firebase 게이트웨이에서 접근할 수 없으며, 공개 터널을 무인 자동 생성하는 구성은 포함하지 않았다.
+
+현재 UI와 게이트웨이 코드의 연결은 구현됐지만, 실제 추론 서버 주소/비밀 값과 실행 중인 GGUF 모델이 없으므로 실시간 대화 성공은 아직 확인되지 않았다.
