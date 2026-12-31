@@ -3,6 +3,7 @@ import { createRemoteJWKSet, jwtVerify } from "jose";
 interface Env {
   AI_VIDEO_BUCKET: R2Bucket;
   FIREBASE_PROJECT_ID: string;
+  FIREBASE_WEB_API_KEY: string;
   ALLOWED_ORIGIN: string;
   DOWNLOAD_SIGNING_SECRET: string;
 }
@@ -128,6 +129,43 @@ export default {
       const signature = await signDownload(env.DOWNLOAD_SIGNING_SECRET, message);
       const path = key.replace("ai-video-output/", "/outputs/");
       return json({ url: `${url.origin}${path}?expires=${expires}&sig=${signature}`, expiresIn: 900 }, 200, env.ALLOWED_ORIGIN);
+    }
+
+    if ((request.method === "GET" || request.method === "HEAD") && (url.pathname.startsWith("/public/works/") || url.pathname.startsWith("/public/shorts/"))) {
+      const parts = url.pathname.split("/").filter(Boolean);
+      if (parts.length !== 3 || !/^[A-Za-z0-9_-]+$/.test(parts[2])) {
+        return json({ error: "not_found" }, 404, env.ALLOWED_ORIGIN);
+      }
+      const kind = parts[1];
+      const documentId = parts[2];
+      const collectionName = kind === "works" ? "works" : "shorts";
+      try {
+        const firestoreUrl = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/${collectionName}/${documentId}?key=${env.FIREBASE_WEB_API_KEY}`;
+        const documentResponse = await fetch(firestoreUrl);
+        if (!documentResponse.ok) return json({ error: "not_published" }, 404, env.ALLOWED_ORIGIN);
+        const document = await documentResponse.json() as { fields?: Record<string, { stringValue?: string; booleanValue?: boolean }> };
+        const fields = document.fields ?? {};
+        const isPublic = kind === "works"
+          ? fields.published?.booleanValue === true && fields.visibility?.stringValue === "public" && fields.moderationStatus?.stringValue === "approved"
+          : fields.moderationStatus?.stringValue === "approved";
+        const outputKey = fields.aiVideoOutputKey?.stringValue ?? "";
+        if (!isPublic || !outputKey.startsWith("ai-video-output/")) {
+          return json({ error: "not_published" }, 404, env.ALLOWED_ORIGIN);
+        }
+        const object = await env.AI_VIDEO_BUCKET.get(outputKey);
+        if (!object) return json({ error: "video_not_found" }, 404, env.ALLOWED_ORIGIN);
+        const headers = new Headers({
+          "content-type": "video/mp4",
+          "content-length": String(object.size),
+          "cache-control": "public, max-age=300",
+          "accept-ranges": "none",
+          "access-control-allow-origin": env.ALLOWED_ORIGIN,
+          "vary": "Origin",
+        });
+        return new Response(request.method === "HEAD" ? null : object.body, { status: 200, headers });
+      } catch {
+        return json({ error: "video_lookup_failed" }, 503, env.ALLOWED_ORIGIN);
+      }
     }
 
     if ((request.method === "GET" || request.method === "HEAD") && url.pathname.startsWith("/outputs/")) {
