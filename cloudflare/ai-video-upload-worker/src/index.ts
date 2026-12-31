@@ -68,7 +68,11 @@ function constantTimeEqual(a: string, b: string): boolean {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const origin = request.headers.get("origin") ?? "";
-    if (origin !== env.ALLOWED_ORIGIN) return json({ error: "origin_not_allowed" }, 403, env.ALLOWED_ORIGIN);
+    const requestPath = new URL(request.url).pathname;
+    const isSignedRead = request.method === "GET" || request.method === "HEAD";
+    if ((origin && origin !== env.ALLOWED_ORIGIN) || (!origin && !isSignedRead)) {
+      return json({ error: "origin_not_allowed" }, 403, env.ALLOWED_ORIGIN);
+    }
 
     if (request.method === "OPTIONS") {
       return new Response(null, {
@@ -171,7 +175,7 @@ export default {
     if ((request.method === "GET" || request.method === "HEAD") && url.pathname.startsWith("/outputs/")) {
       const parts = url.pathname.split("/").filter(Boolean);
       if (parts.length !== 3) return json({ error: "not_found" }, 404, env.ALLOWED_ORIGIN);
-      const [uid, filename] = parts;
+      const [, uid, filename] = parts;
       const jobId = filename.replace(/\.mp4$/i, "");
       if (!/^[A-Za-z0-9_-]+$/.test(uid) || !/^[A-Za-z0-9_-]+$/.test(jobId) || !filename.endsWith(".mp4")) {
         return json({ error: "not_found" }, 404, env.ALLOWED_ORIGIN);
