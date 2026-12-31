@@ -112,7 +112,9 @@ export default function AiVideoPage() {
       <header className="hv-ai-video-header">
         <Link href="/" className="hv-ai-video-back">← 훈버스 홈</Link>
         <span className="hv-ai-video-eyebrow">HOONVERSE CREATOR LAB</span>
+        <div className="hv-ai-video-beta" role="status">BETA TEST · 베타 테스트 버전</div>
         <h1>AI 비디오 스튜디오</h1>
+        <p className="hv-ai-video-beta-note">실험 기능입니다. 생성 성공, 처리 시간, 무료 GPU 제공 여부 및 결과 저장을 보장하지 않습니다. 생성된 영상은 비공개로 보관되며, 문제가 발생할 수 있으니 중요한 작업에는 사용하지 마세요.</p>
         <p>Wan 2.2 오픈 모델로 텍스트 또는 Google Drive의 시작 이미지에서 영상을 만드는 무료 우선 실험 기능입니다.</p>
       </header>
 
