@@ -179,6 +179,15 @@ def run_generation(job: dict[str, Any], job_id: str, work_dir: Path) -> Path:
         raise RuntimeError("empty_generation_output")
     return output_file
 
+def delete_input_image(job: dict[str, Any]) -> None:
+    key = job.get("inputImageKey")
+    owner_uid = job.get("ownerUid")
+    if isinstance(key, str) and isinstance(owner_uid, str) and key.startswith(f"ai-video-input/{owner_uid}/"):
+        try:
+            r2.delete_object(Bucket=R2_BUCKET, Key=key)
+        except Exception:
+            log.exception("Could not remove input image object")
+
 def process_job(ref, job: dict[str, Any]) -> None:
     job_id = ref.id
     with tempfile.TemporaryDirectory(prefix=f"hoonverse-{job_id}-") as temp:
@@ -206,12 +215,14 @@ def process_job(ref, job: dict[str, Any]) -> None:
             log.info("Completed job %s", job_id)
             try:
                 release_active_slot(ref)
+                delete_input_image(job)
             except Exception:
                 log.exception("Could not release active job slot for %s", job_id)
         except subprocess.TimeoutExpired:
             update_job(ref, status="failed", progress=0, errorCode="generation_timeout", workerId=WORKER_ID)
             try:
                 release_active_slot(ref)
+                delete_input_image(job)
             except Exception:
                 log.exception("Could not release active job slot for %s", job_id)
         except Exception as error:
@@ -223,6 +234,7 @@ def process_job(ref, job: dict[str, Any]) -> None:
                 update_job(ref, status="failed", progress=0, errorCode=code, workerId=WORKER_ID)
                 try:
                     release_active_slot(ref)
+                    delete_input_image(job)
                 except Exception:
                     log.exception("Could not release active job slot for %s", job_id)
             log.exception("Job %s failed (%s)", job_id, code)
