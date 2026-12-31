@@ -200,7 +200,6 @@ export default function AiVideoPage() {
           moderationStatus: "manual_review",
           moderationNote,
           aiUsed: true,
-          aiUsed: true,
           aiVideoJobId: job.id,
           aiVideoOutputKey: job.outputKey,
           createdAt: serverTimestamp(),
