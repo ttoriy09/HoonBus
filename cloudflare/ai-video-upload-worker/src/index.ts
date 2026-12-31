@@ -65,6 +65,48 @@ function constantTimeEqual(a: string, b: string): boolean {
   return difference === 0;
 }
 
+async function streamR2Video(request: Request, env: Env, key: string, cacheControl: string): Promise<Response> {
+  const rangeHeaders = request.headers.has("if-range") ? undefined : request.headers;
+  let object;
+  try {
+    object = await env.AI_VIDEO_BUCKET.get(key, { range: rangeHeaders });
+  } catch (error) {
+    if (error instanceof Error && error.message.endsWith("(10039)")) {
+      const head = await env.AI_VIDEO_BUCKET.head(key);
+      if (!head) return json({ error: "video_not_found" }, 404, env.ALLOWED_ORIGIN);
+      return new Response("Range Not Satisfiable", {
+        status: 416,
+        headers: {
+          "content-range": `bytes */${head.size}`,
+          "access-control-allow-origin": env.ALLOWED_ORIGIN,
+          "vary": "Origin",
+        },
+      });
+    }
+    return json({ error: "video_read_failed" }, 503, env.ALLOWED_ORIGIN);
+  }
+  if (!object || !("body" in object)) return json({ error: "video_not_found" }, 404, env.ALLOWED_ORIGIN);
+
+  const headers = new Headers();
+  object.writeHttpMetadata(headers);
+  headers.set("content-type", "video/mp4");
+  headers.set("content-length", String(object.range?.length ?? object.size));
+  headers.set("accept-ranges", "bytes");
+  headers.set("cache-control", cacheControl);
+  headers.set("access-control-allow-origin", env.ALLOWED_ORIGIN);
+  headers.set("vary", "Origin");
+  headers.set("etag", object.httpEtag);
+
+  const range = object.range;
+  if (range && "offset" in range && typeof range.offset === "number"
+      && typeof range.length === "number" && range.length > 0 && range.length < object.size) {
+    const end = range.offset + range.length - 1;
+    headers.set("content-range", `bytes ${range.offset}-${end}/${object.size}`);
+    return new Response(request.method === "HEAD" ? null : object.body, { status: 206, headers });
+  }
+  return new Response(request.method === "HEAD" ? null : object.body, { status: 200, headers });
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const origin = request.headers.get("origin") ?? "";
@@ -155,17 +197,7 @@ export default {
         if (!isPublic || !outputKey.startsWith("ai-video-output/")) {
           return json({ error: "not_published" }, 404, env.ALLOWED_ORIGIN);
         }
-        const object = await env.AI_VIDEO_BUCKET.get(outputKey);
-        if (!object) return json({ error: "video_not_found" }, 404, env.ALLOWED_ORIGIN);
-        const headers = new Headers({
-          "content-type": "video/mp4",
-          "content-length": String(object.size),
-          "cache-control": "public, max-age=300",
-          "accept-ranges": "none",
-          "access-control-allow-origin": env.ALLOWED_ORIGIN,
-          "vary": "Origin",
-        });
-        return new Response(request.method === "HEAD" ? null : object.body, { status: 200, headers });
+        return streamR2Video(request, env, outputKey, "public, max-age=300");
       } catch {
         return json({ error: "video_lookup_failed" }, 503, env.ALLOWED_ORIGIN);
       }
@@ -187,17 +219,7 @@ export default {
       }
       const expected = await signDownload(env.DOWNLOAD_SIGNING_SECRET, `${key}.${expires}`);
       if (!constantTimeEqual(signature, expected)) return json({ error: "invalid_signature" }, 403, env.ALLOWED_ORIGIN);
-      const object = await env.AI_VIDEO_BUCKET.get(key);
-      if (!object) return json({ error: "output_not_found" }, 404, env.ALLOWED_ORIGIN);
-      const headers = new Headers({
-        "content-type": "video/mp4",
-        "content-length": String(object.size),
-        "cache-control": "private, no-store",
-        "accept-ranges": "none",
-        "access-control-allow-origin": env.ALLOWED_ORIGIN,
-        "vary": "Origin",
-      });
-      return new Response(request.method === "HEAD" ? null : object.body, { status: 200, headers });
+      return streamR2Video(request, env, key, "private, no-store");
     }
 
     return json({ error: "not_found" }, 404, env.ALLOWED_ORIGIN);
