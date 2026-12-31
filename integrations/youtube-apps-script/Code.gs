@@ -25,7 +25,7 @@ function doGet(e) {
   try {
     const query = String((e && e.parameter && e.parameter.q) || "").trim();
     if (!query || query.length > 100) {
-      return json_({ ok: false, error: "invalid_query", message: "검색어는 1~100자여야 합니다." });
+      return output_(e, { ok: false, error: "invalid_query", message: "검색어는 1~100자여야 합니다." });
     }
 
     const maxResults = Math.min(
@@ -37,7 +37,7 @@ function doGet(e) {
     const cache = CacheService.getScriptCache();
     const cached = cache.get(cacheKey);
     if (cached) {
-      return json_(JSON.parse(cached));
+      return output_(e, JSON.parse(cached));
     }
 
     const lock = LockService.getScriptLock();
@@ -48,7 +48,7 @@ function doGet(e) {
       const counterKey = "YT_SEARCH_COUNT_" + today;
       const count = Number(props.getProperty(counterKey) || "0");
       if (count >= CONFIG.DAILY_SEARCH_LIMIT) {
-        return json_({ ok: false, error: "daily_limit", message: "오늘의 훈버스 YouTube 검색 한도에 도달했습니다." });
+        return output_(e, { ok: false, error: "daily_limit", message: "오늘의 훈버스 YouTube 검색 한도에 도달했습니다." });
       }
       props.setProperty(counterKey, String(count + 1));
     } finally {
@@ -57,7 +57,7 @@ function doGet(e) {
 
     const apiKey = PropertiesService.getScriptProperties().getProperty("YOUTUBE_API_KEY");
     if (!apiKey) {
-      return json_({ ok: false, error: "not_configured", message: "운영자가 YouTube API 키를 설정해야 합니다." });
+      return output_(e, { ok: false, error: "not_configured", message: "운영자가 YouTube API 키를 설정해야 합니다." });
     }
 
     const params = {
@@ -81,7 +81,7 @@ function doGet(e) {
     if (status < 200 || status >= 300) {
       const reason = body && body.error && body.error.errors && body.error.errors[0]
         ? body.error.errors[0].reason : "youtube_api_error";
-      return json_({ ok: false, error: reason, message: "YouTube 검색 요청을 처리하지 못했습니다." });
+      return output_(e, { ok: false, error: reason, message: "YouTube 검색 요청을 처리하지 못했습니다." });
     }
 
     const result = {
@@ -98,9 +98,9 @@ function doGet(e) {
       nextPageToken: body.nextPageToken || null
     };
     cache.put(cacheKey, JSON.stringify(result), CONFIG.CACHE_SECONDS);
-    return json_(result);
+    return output_(e, result);
   } catch (err) {
-    return json_({ ok: false, error: "proxy_error", message: "검색 중 오류가 발생했습니다." });
+    return output_(e, { ok: false, error: "proxy_error", message: "검색 중 오류가 발생했습니다." });
   }
 }
 
@@ -110,7 +110,19 @@ function digest_(value) {
   ).replace(/=+$/g, "");
 }
 
-function json_(value) {
-  return ContentService.createTextOutput(JSON.stringify(value))
+function output_(e, value) {
+  const json = JSON.stringify(value);
+  // Apps Script ContentService may redirect cross-origin responses. JSONP
+  // allows the static HOONVERSE site to load results without exposing the key.
+  const callback = String((e && e.parameter && e.parameter.callback) || "");
+  if (callback) {
+    if (!/^[A-Za-z_$][0-9A-Za-z_$\.]{0,80}$/.test(callback)) {
+      return ContentService.createTextOutput("/* invalid callback */")
+        .setMimeType(ContentService.MimeType.JAVASCRIPT);
+    }
+    return ContentService.createTextOutput(callback + "(" + json + ");")
+      .setMimeType(ContentService.MimeType.JAVASCRIPT);
+  }
+  return ContentService.createTextOutput(json)
     .setMimeType(ContentService.MimeType.JSON);
 }
