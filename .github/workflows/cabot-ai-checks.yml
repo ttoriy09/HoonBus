@@ -1,0 +1,64 @@
+name: HOONVERSE Free AI Video and CABOT Checks
+
+on:
+  push:
+    branches:
+      - feature/cabot-ai-server
+      - feature/ai-video-generation
+      - feature/ai-video-google-drive
+  pull_request:
+    branches:
+      - feature/cabot-ai-server
+      - feature/ai-video-google-drive
+      - feature/firebase-foundation
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cabot-python-checks:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cabot-server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install 'fastapi>=0.115,<1' 'pydantic>=2.8,<3'
+      - run: python -m compileall -q .
+      - run: python -c "from app import app; print(app.title)"
+
+  firebase-functions-checks:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: functions
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+
+  ai-video-python-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m compileall -q ai-video-worker
+
+  frontend-build-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install --no-audit --no-fund
+      - run: npm run build

@@ -163,3 +163,83 @@ export const reviewCreatorUpload = onCall(
     };
   }
 );
+
+
+const CABOT_INFERENCE_URL = defineSecret("CABOT_INFERENCE_URL");
+const CABOT_API_TOKEN = defineSecret("CABOT_API_TOKEN");
+
+async function callCabotInference(path: string, body?: Record<string, unknown>) {
+  const baseUrl = CABOT_INFERENCE_URL.value().replace(/\/$/, "");
+  const token = CABOT_API_TOKEN.value();
+  if (!baseUrl || !token) throw new HttpsError("unavailable", "캐봇 추론 서버 설정이 아직 완료되지 않았습니다.");
+  let response: Response;
+  try {
+    response = await fetch(baseUrl + path, {
+      method: body ? "POST" : "GET",
+      headers: { authorization: `Bearer ${token}`, ...(body ? { "content-type": "application/json" } : {}) },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+      signal: AbortSignal.timeout(110_000)
+    });
+  } catch {
+    throw new HttpsError("unavailable", "캐봇 AI 서버에 연결할 수 없습니다. 모델 서버가 실행 중인지 확인해 주세요.");
+  }
+  if (!response.ok) {
+    if (response.status === 401) throw new HttpsError("internal", "추론 서버 인증 설정을 확인해야 합니다.");
+    if (response.status === 503) throw new HttpsError("unavailable", "AI 모델이 아직 준비되지 않았습니다.");
+    throw new HttpsError("unavailable", `캐봇 AI 서버 응답 오류(${response.status})`);
+  }
+  return response.json() as Promise<Record<string, unknown>>;
+}
+
+export const cabotServerStatus = onCall(
+  { region: "asia-northeast3", secrets: [CABOT_INFERENCE_URL, CABOT_API_TOKEN], timeoutSeconds: 15 },
+  async (request) => {
+    if (!request.auth) throw new HttpsError("unauthenticated", "캐봇 AI를 사용하려면 훈버스 로그인이 필요합니다.");
+    const result = await callCabotInference("/healthz");
+    return { ready: result.ready === true, status: String(result.status ?? "unknown"), model: String(result.model ?? "CABOT") };
+  }
+);
+
+export const cabotChat = onCall(
+  { region: "asia-northeast3", secrets: [CABOT_INFERENCE_URL, CABOT_API_TOKEN], timeoutSeconds: 120, memory: "512MiB" },
+  async (request) => {
+    if (!request.auth) throw new HttpsError("unauthenticated", "캐봇 AI를 사용하려면 훈버스 로그인이 필요합니다.");
+    const messages = request.data?.messages;
+    if (!Array.isArray(messages) || messages.length < 1 || messages.length > 12) {
+      throw new HttpsError("invalid-argument", "대화 문맥은 1~12개 메시지로 제한됩니다.");
+    }
+    let totalChars = 0;
+    const safeMessages = messages.map((message: unknown) => {
+      if (!message || typeof message !== "object") throw new HttpsError("invalid-argument", "메시지 형식이 올바르지 않습니다.");
+      const item = message as Record<string, unknown>;
+      if (!["system", "user", "assistant"].includes(String(item.role)) || typeof item.content !== "string" || !item.content.trim() || item.content.length > 12_000) {
+        throw new HttpsError("invalid-argument", "메시지 역할 또는 길이가 올바르지 않습니다.");
+      }
+      totalChars += item.content.length;
+      return { role: item.role, content: item.content };
+    });
+    if (totalChars > 20_000) throw new HttpsError("invalid-argument", "전체 대화 문맥은 20,000자 이하로 보내 주세요.");
+    const uid = request.auth.uid;
+    const rateRef = db.collection("cabotRateLimits").doc(uid);
+    const now = Date.now();
+    await db.runTransaction(async (tx) => {
+      const snap = await tx.get(rateRef);
+      const data = snap.exists ? snap.data() : undefined;
+      const windowStart = Number(data?.windowStart ?? 0);
+      const count = windowStart > now - 60_000 ? Number(data?.count ?? 0) : 0;
+      if (count >= 8) throw new HttpsError("resource-exhausted", "요청이 잠시 많습니다. 1분 뒤 다시 시도해 주세요.");
+      tx.set(rateRef, { windowStart: count ? windowStart : now, count: count + 1, updatedAt: FieldValue.serverTimestamp() });
+    });
+    const result = await callCabotInference("/v1/chat/completions", {
+      model: "CABOT",
+      messages: safeMessages,
+      temperature: 0.6,
+      max_tokens: 512
+    });
+    const choices = result.choices;
+    if (!Array.isArray(choices) || !choices[0] || typeof choices[0] !== "object") {
+      throw new HttpsError("unavailable", "캐봇 AI가 올바른 답변을 반환하지 않았습니다.");
+    }
+    return result;
+  }
+);

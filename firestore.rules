@@ -298,6 +298,55 @@ service cloud.firestore {
       allow update: if false;
     }
 
+    match /aiVideoUsage/{userId} {
+      allow read: if signedIn() && request.auth.uid == userId;
+      allow create: if signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.activeJobs == 1;
+      allow update: if signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.activeJobs == resource.data.activeJobs + 1
+        && request.resource.data.activeJobs <= 2
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["activeJobs", "updatedAt"]);
+      allow delete: if false;
+    }
+
+    match /aiVideoJobs/{jobId} {
+      allow read: if signedIn() && resource.data.ownerUid == request.auth.uid;
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.model == "Wan2.2-TI2V-5B"
+        && request.resource.data.mode in ["text-to-video", "image-to-video"]
+        && request.resource.data.prompt is string
+        && request.resource.data.prompt.size() > 0
+        && request.resource.data.prompt.size() <= 1200
+        && request.resource.data.status == "queued"
+        && request.resource.data.progress == 0
+        && request.resource.data.outputUrl == null
+        && request.resource.data.outputKey == null
+        && request.resource.data.attemptCount == 0
+        && request.resource.data.activeCountReleased == false
+        && existsAfter(/databases/$(database)/documents/aiVideoUsage/$(request.auth.uid))
+        && getAfter(/databases/$(database)/documents/aiVideoUsage/$(request.auth.uid)).data.activeJobs <= 2
+        && ((!exists(/databases/$(database)/documents/aiVideoUsage/$(request.auth.uid))
+            && getAfter(/databases/$(database)/documents/aiVideoUsage/$(request.auth.uid)).data.activeJobs == 1)
+          || (exists(/databases/$(database)/documents/aiVideoUsage/$(request.auth.uid))
+            && getAfter(/databases/$(database)/documents/aiVideoUsage/$(request.auth.uid)).data.activeJobs
+              == get(/databases/$(database)/documents/aiVideoUsage/$(request.auth.uid)).data.activeJobs + 1))
+        && request.resource.data.inputImageKey == null
+        && ((request.resource.data.mode == "text-to-video" && request.resource.data.inputDrivePath == null)
+          || (request.resource.data.mode == "image-to-video"
+            && request.resource.data.inputDrivePath is string
+            && request.resource.data.inputDrivePath.matches("^[A-Za-z0-9][A-Za-z0-9._ -]{0,179}\\.(png|jpg|jpeg|webp)$")));
+      allow update: if signedIn()
+        && resource.data.ownerUid == request.auth.uid
+        && resource.data.status == "completed"
+        && request.resource.data.status == resource.data.status
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["publishState", "updatedAt"])
+        && request.resource.data.publishState == "submitted";
+      allow delete: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

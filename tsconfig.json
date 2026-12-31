@@ -38,6 +38,7 @@
     "node_modules",
     "functions",
     "functions-seo",
-    "functions-image"
+    "functions-image",
+    "cloudflare"
   ]
 }
