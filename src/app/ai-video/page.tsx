@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import type { FormEvent } from "react";
 import {
   collection, doc, getDoc, getDocs, limit, onSnapshot, query, serverTimestamp, setDoc, where
 } from "firebase/firestore";
 import { onAuthStateChanged, type User } from "firebase/auth";
-import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
-import { auth, db, storage } from "@/lib/firebase";
+import { auth, db } from "@/lib/firebase";
 
 type ChannelOption = { id: string; name: string; ownerUid: string };
 type VideoJob = {
@@ -82,7 +82,7 @@ export default function AiVideoPage() {
 
   const activeJobs = useMemo(() => jobs.filter((job) => job.status === "queued" || job.status === "processing").length, [jobs]);
 
-  async function submitGeneration(event: React.FormEvent<HTMLFormElement>) {
+  async function submitGeneration(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!user || !db) return setNotice("로그인 후 이용할 수 있습니다.");
     if (!prompt.trim() || prompt.trim().length > 1200) return setNotice("프롬프트를 1~1,200자로 입력해 주세요.");
