@@ -27,7 +27,6 @@ R2_ACCOUNT_ID = os.environ["R2_ACCOUNT_ID"]
 R2_ACCESS_KEY_ID = os.environ["R2_ACCESS_KEY_ID"]
 R2_SECRET_ACCESS_KEY = os.environ["R2_SECRET_ACCESS_KEY"]
 R2_BUCKET = os.environ["R2_BUCKET"]
-R2_PUBLIC_BASE_URL = os.environ["R2_PUBLIC_BASE_URL"].rstrip("/")
 WAN_REPO_DIR = Path(os.getenv("WAN_REPO_DIR", "/content/Wan2.2"))
 WAN_MODEL_DIR = Path(os.getenv("WAN_MODEL_DIR", "/content/Wan2.2-TI2V-5B"))
 POLL_SECONDS = max(5, int(os.getenv("POLL_SECONDS", "15")))
@@ -170,13 +169,12 @@ def process_job(ref, job: dict[str, Any]) -> None:
                 str(output_file), R2_BUCKET, output_key,
                 ExtraArgs={"ContentType": "video/mp4", "CacheControl": "public, max-age=31536000"},
             )
-            output_url = f"{R2_PUBLIC_BASE_URL}/{output_key}"
             update_job(
                 ref,
                 status="completed",
                 progress=100,
                 outputKey=output_key,
-                outputUrl=output_url,
+                outputUrl=None,
                 completedAt=firestore.SERVER_TIMESTAMP,
                 workerId=WORKER_ID,
                 errorCode=None,
