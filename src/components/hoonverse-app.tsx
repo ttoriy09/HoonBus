@@ -34,6 +34,10 @@ type Channel = { id: string; name: string; description: string; ownerUid: string
 type Work = { id: string; storagePath?: string; title: string; description: string; viewsCount?: number; category: "anime" | "movie" | "book" | "music" | "short"; channelId: string; channelName: string; ownerUid: string; ownerName: string; fileUrl?: string; fileType?: string; youtubeId?: string; thumbnailURL?: string; remixOfId?: string; visibility?: "public" | "unlisted" | "private"; published?: boolean; kidsSafe?: boolean; aiUsed?: boolean; hoonverseOriginal?: boolean; moderationStatus?: string; moderationNote?: string; permalinkCode?: string; createdAt?: { seconds: number } };
 type ShortVideo = { id: string; title: string; caption: string; videoURL: string; storagePath: string; ownerUid: string; ownerName: string; channelId: string; channelName: string; musicTitle?: string; musicURL?: string; remixOfId?: string; kidsSafe?: boolean; moderationStatus?: string; moderationNote?: string; createdAt?: { seconds: number } };
 type ChannelPost = { id: string; channelId: string; ownerUid: string; text: string; viewsCount?: number; fileUrl?: string; fileName?: string; fileType?: string; storagePath?: string; visibility: "public" | "private"; createdAt?: { seconds: number } };
+type YoutubeSearchItem = { videoId: string; title: string; description: string; channelTitle: string; publishedAt: string; thumbnail: string };
+type YoutubeSearchResponse = { ok: boolean; error?: string; message?: string; items?: YoutubeSearchItem[] };
+const YOUTUBE_PROXY_URL = "https://script.google.com/macros/s/AKfycbwzbbE1K6Bv3BVssDqmtDHG8jKdnfdZgS_-Zbjaz14qb2jYDNOCrFmzMpf5ZEdZKC7T/exec";
+
 
 const categories = [{ id: "all", label: "전체" }, { id: "anime", label: "✧ 창작 애니" }, { id: "movie", label: "▣ 창작 영화" }, { id: "book", label: "▤ PDF 도서" }, { id: "music", label: "♫ 음악" }];
 const categoryName: Record<string, string> = { anime: "창작 애니메이션", movie: "창작 영화", book: "PDF 도서", music: "창작 음악", short: "숏카 영상" };
@@ -131,6 +135,11 @@ export function HoonverseApp({ initialCategory = "all", initialTab = "home", gen
     window.history.replaceState(window.history.state, "", window.location.pathname + (query ? "?" + query : "") + window.location.hash);
   }, [authReady, user]);
   const [search, setSearch] = useState("");
+  const [youtubeSearchTerm, setYoutubeSearchTerm] = useState("");
+  const [youtubeResults, setYoutubeResults] = useState<YoutubeSearchItem[]>([]);
+  const [youtubeLoading, setYoutubeLoading] = useState(false);
+  const [youtubeError, setYoutubeError] = useState("");
+  const [youtubePlayingId, setYoutubePlayingId] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchHistory, setSearchHistory] = useState<string[]>([]);
   const [searchSource, setSearchSource] = useState<"all" | "hoonverse" | "youtube">("all");
@@ -216,6 +225,68 @@ export function HoonverseApp({ initialCategory = "all", initialTab = "home", gen
   }, [theme]);
 
   useEffect(() => { window.localStorage.setItem("hoonverse-search-history", JSON.stringify(searchHistory.slice(0, 12))); }, [searchHistory]);
+
+  useEffect(() => {
+    const term = youtubeSearchTerm.trim();
+    const eligibleType = searchType !== "book" && searchType !== "music" && searchType !== "channel";
+    if (!searchOpen || kidsMode || searchSource === "hoonverse" || !eligibleType || !term || term !== search.trim()) {
+      setYoutubeResults([]);
+      setYoutubeError("");
+      setYoutubeLoading(false);
+      setYoutubePlayingId("");
+      return;
+    }
+
+    let active = true;
+    let script: HTMLScriptElement | null = document.createElement("script");
+    let timeoutId = 0;
+    const callbackName = "__hoonverseYoutubeCallback_" + Date.now() + "_" + Math.random().toString(36).slice(2);
+    const callbackWindow = window as unknown as Record<string, unknown>;
+    setYoutubeLoading(true);
+    setYoutubeError("");
+    setYoutubeResults([]);
+    setYoutubePlayingId("");
+
+    callbackWindow[callbackName] = (payload: unknown) => {
+      if (!active) return;
+      const data = payload as YoutubeSearchResponse;
+      if (data && data.ok === true && Array.isArray(data.items)) {
+        const validItems = data.items.filter((item) =>
+          item && typeof item.videoId === "string" && /^[A-Za-z0-9_-]{11}$/.test(item.videoId)
+          && typeof item.title === "string" && typeof item.channelTitle === "string"
+          && typeof item.thumbnail === "string"
+        ).slice(0, 10);
+        setYoutubeResults(validItems);
+        setYoutubeError(validItems.length ? "" : "검색 결과가 없습니다.");
+      } else {
+        setYoutubeError(data && typeof data.message === "string" ? data.message : "YouTube 검색을 완료하지 못했습니다.");
+      }
+      setYoutubeLoading(false);
+    };
+
+    const params = new URLSearchParams({ q: term, maxResults: "8", callback: callbackName });
+    script.src = YOUTUBE_PROXY_URL + "?" + params.toString();
+    script.async = true;
+    script.onerror = () => {
+      if (!active) return;
+      setYoutubeError("YouTube 연결에 실패했습니다. 잠시 후 다시 시도해 주세요.");
+      setYoutubeLoading(false);
+    };
+    document.head.appendChild(script);
+    timeoutId = window.setTimeout(() => {
+      if (!active) return;
+      setYoutubeError("YouTube 응답 시간이 초과되었습니다. 배포 주소와 API 설정을 확인해 주세요.");
+      setYoutubeLoading(false);
+    }, 12000);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timeoutId);
+      delete callbackWindow[callbackName];
+      if (script?.parentNode) script.parentNode.removeChild(script);
+      script = null;
+    };
+  }, [youtubeSearchTerm, search, searchOpen, kidsMode, searchSource, searchType]);
   useEffect(() => { if (selected) setWorkDetailsExpanded(false); }, [selected?.id]);
 
   useEffect(() => {
@@ -1371,7 +1442,7 @@ export function HoonverseApp({ initialCategory = "all", initialTab = "home", gen
             <button type="button" className="hv-search-close-premium" onClick={() => setSearchOpen(false)} aria-label="검색 닫기">×</button>
           </div>
           <div className="hv-search-intro"><span className="hv-eyebrow">DISCOVER SOMETHING NEW</span><h2>무엇을 찾고 계신가요?</h2><p>훈버스의 창작 작품과 YouTube 콘텐츠를 한곳에서 탐색하세요.</p></div>
-          <div className="hv-search-top hv-search-top-premium"><form onSubmit={(event) => { event.preventDefault(); saveSearchTerm(search); }}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.6"/><path d="m16 16 5 5"/></svg><input id="hv-global-search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="동영상, 작품, 채널 또는 크리에이터 검색" autoComplete="off"/>{search && <button type="button" className="hv-search-clear" onClick={() => setSearch("")} aria-label="검색어 지우기">×</button>}<button type="submit">검색하기 <span>↗</span></button></form></div>
+          <div className="hv-search-top hv-search-top-premium"><form onSubmit={(event) => { event.preventDefault(); saveSearchTerm(search); setYoutubeSearchTerm(search.trim()); setYoutubePlayingId(""); }}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.6"/><path d="m16 16 5 5"/></svg><input id="hv-global-search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="동영상, 작품, 채널 또는 크리에이터 검색" autoComplete="off"/>{search && <button type="button" className="hv-search-clear" onClick={() => { setSearch(""); setYoutubeSearchTerm(""); setYoutubePlayingId(""); }} aria-label="검색어 지우기">×</button>}<button type="submit">검색하기 <span>↗</span></button></form></div>
           <div className="hv-search-filter-block">
             <div className="hv-search-filter-label">검색 출처</div>
             <div className="hv-search-source-tabs" role="tablist" aria-label="검색 출처">
@@ -1384,7 +1455,7 @@ export function HoonverseApp({ initialCategory = "all", initialTab = "home", gen
               {([{id:"all",label:"전체"},{id:"video",label:"동영상"},{id:"anime",label:"애니메이션"},{id:"movie",label:"영화"},{id:"book",label:"PDF 도서"},{id:"music",label:"음악"},{id:"short",label:"숏카"},{id:"channel",label:"채널"}] as const).map((item) => <button type="button" key={item.id} className={searchType === item.id ? "active" : ""} onClick={() => setSearchType(item.id)}>{item.label}</button>)}
             </div>
           </div>
-          {!search.trim() && <section className="hv-search-history hv-search-history-premium"><div><b>최근 검색</b><button type="button" onClick={() => setSearchHistory([])}>기록 전체 삭제</button></div>{searchHistory.length ? <ul>{searchHistory.map((item) => <li key={item}><button type="button" onClick={() => setSearch(item)}>◷ <span>{item}</span></button><button type="button" aria-label={item + " 기록 삭제"} onClick={() => setSearchHistory((items) => items.filter((entry) => entry !== item))}>×</button></li>)}</ul> : <p>검색 기록이 여기에 표시됩니다.</p>}</section>}
+          {!search.trim() && <section className="hv-search-history hv-search-history-premium"><div><b>최근 검색</b><button type="button" onClick={() => setSearchHistory([])}>기록 전체 삭제</button></div>{searchHistory.length ? <ul>{searchHistory.map((item) => <li key={item}><button type="button" onClick={() => { setSearch(item); setYoutubeSearchTerm(item); }}>◷ <span>{item}</span></button><button type="button" aria-label={item + " 기록 삭제"} onClick={() => setSearchHistory((items) => items.filter((entry) => entry !== item))}>×</button></li>)}</ul> : <p>검색 기록이 여기에 표시됩니다.</p>}</section>}
           {search.trim() && <section className="hv-search-results hv-search-results-premium">
             {(() => {
               const term = search.trim().toLocaleLowerCase();
@@ -1399,7 +1470,7 @@ export function HoonverseApp({ initialCategory = "all", initialTab = "home", gen
                 {matchedWorks.length > 0 && <div className="hv-search-result-group"><div className="hv-search-group-title"><b>훈버스 작품</b><span>{matchedWorks.length}개</span></div><div className="hv-search-premium-grid">{matchedWorks.map((work) => <button type="button" className="hv-search-premium-card" key={work.id} onClick={() => { saveSearchTerm(search); setSelected(work); setSearchOpen(false); }}><span className="hv-search-premium-thumb">{work.thumbnailURL ? <img src={work.thumbnailURL} alt=""/> : <i>{work.category === "music" ? "♫" : work.category === "book" ? "▤" : work.category === "movie" ? "▣" : "✦"}</i>}<em>{categoryName[work.category]}</em></span><span className="hv-search-premium-meta"><b>{work.title}</b><small>{work.channelName} · {work.ownerName}</small></span></button>)}</div></div>}
                 {matchedShorts.length > 0 && <div className="hv-search-result-group"><div className="hv-search-group-title"><b>숏카</b><span>{matchedShorts.length}개</span></div><div className="hv-search-short-list">{matchedShorts.map((item) => <button type="button" key={item.id} onClick={() => { saveSearchTerm(search); setTab("shorts"); setSearchOpen(false); window.setTimeout(() => document.getElementById("short-" + item.id)?.scrollIntoView({ behavior: "smooth", block: "center" }), 120); }}><span className="hv-search-short-icon">▶</span><span><b>{item.title}</b><small>{item.channelName} · {item.ownerName}</small></span></button>)}</div></div>}
                 {matchedChannels.length > 0 && <div className="hv-search-result-group"><div className="hv-search-group-title"><b>크리에이터 채널</b><span>{matchedChannels.length}개</span></div><div className="hv-search-channel-list">{matchedChannels.map((channel) => <button type="button" key={channel.id} onClick={() => { saveSearchTerm(search); setSelectedChannelId(channel.id); setSearchOpen(false); }}><span>{channel.avatarURL ? <img src={channel.avatarURL} alt=""/> : "✦"}</span><b>{channel.name}</b><small>@{channel.ownerName}</small></button>)}</div></div>}
-                {showYoutube && <div className="hv-search-youtube-panel"><div className="hv-search-youtube-logo"><span>▶</span> YouTube</div><div><b>YouTube에서 더 넓게 찾아보세요</b><p>외부 검색은 YouTube 공식 검색 페이지에서 열립니다. 영상 재생과 광고는 YouTube 정책을 따릅니다.</p><a href={youtubeUrl} target="_blank" rel="noopener noreferrer">YouTube에서 “{search.trim()}” 검색 <span>↗</span></a></div></div>}
+                {showYoutube && <div className="hv-search-youtube-results"><div className="hv-search-youtube-heading"><div className="hv-search-youtube-logo"><span>▶</span> YouTube</div><a href={youtubeUrl} target="_blank" rel="noopener noreferrer">YouTube 공식 검색 ↗</a></div>{youtubeSearchTerm !== search.trim() ? <p className="hv-youtube-hint">검색어를 입력한 뒤 <b>검색하기</b>를 눌러 YouTube 결과를 불러오세요.</p> : youtubeLoading ? <p className="hv-youtube-hint">YouTube 검색 결과를 불러오는 중입니다…</p> : youtubeError ? <p className="hv-youtube-hint">{youtubeError}</p> : <><div className="hv-search-youtube-grid">{youtubeResults.map((item) => <button type="button" className="hv-search-youtube-card" key={item.videoId} onClick={() => setYoutubePlayingId(item.videoId)}><span className="hv-search-youtube-thumb"><img src={item.thumbnail} alt="" loading="lazy"/><i>▶</i></span><span className="hv-search-youtube-card-copy"><b>{item.title}</b><small>{item.channelTitle}</small></span></button>)}</div>{youtubePlayingId && <div className="hv-youtube-embed-wrap"><div className="hv-youtube-embed-head"><b>YouTube 공식 플레이어</b><button type="button" onClick={() => setYoutubePlayingId("")}>닫기 ×</button></div><iframe src={"https://www.youtube-nocookie.com/embed/" + youtubePlayingId} title="YouTube 동영상 플레이어" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen/></div>}</>}</div>}
                 {internalCount === 0 && !showYoutube && <div className="hv-search-empty hv-search-empty-premium"><span>⌕</span><b>검색 결과가 없습니다.</b><p>다른 검색어나 콘텐츠 유형을 선택해 보세요.</p></div>}
               </>;
             })()}
