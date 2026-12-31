@@ -38,7 +38,7 @@ R2 업로드 API를 제거한 뒤에는 브라우저에서 Colab으로 직접 �
 2. Google Drive 저장: Colab Drive mount를 사용해 생성 MP4를 Drive 폴더에 저장한다.
 3. Firestore 메타데이터: aiVideoJobs에 outputDriveFileId, outputDriveUrl, outputDrivePath를 기록한다. 기존 outputKey 필드는 신규 작업에서 사용하지 않는다.
 4. 웹 UI: R2 업로드 URL 설정 없이 텍스트-투-비디오 작업을 등록하고, 완료된 작업의 Drive 링크를 소유자에게 표시한다.
-5. 이미지-투-비디오: Drive 파일 ID 입력을 지원한다.
+5. 이미지-투-비디오: Drive 입력 폴더의 이미지 파일명을 UI에서 받아 작업 문서의 `inputDrivePath`에 저장하고, Firestore 규칙과 워커에서 파일명·경로를 검증한다.
 6. 게시: Drive 파일을 공개 공유하지 않고, 사용자가 파일을 내려받아 기존 업로드 UI로 게시하도록 안내한다.
 7. 검증: Python 정적 검사와 웹 빌드를 실행한다. 무료 GPU가 제공되지 않으면 실제 생성 테스트는 수행하지 않고 그 사실을 명시한다.
 
