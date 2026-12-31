@@ -60,7 +60,7 @@ async function extractVideoFrames(videoFile: File): Promise<string[]> {
 
 
 const sponsorBannerSlides = [
-  { id: "sponsor-1", image: "/ads/sponsor-banner-01.webp", alt: "훈버스 자체 제작 광고 배너 1", title: "나만의 창작 세계를 만나보세요", subtitle: "HOONVERSE · 크리에이터 유니버스", href: "" },
+  { id: "sponsor-1", image: "/ads/sponsor-banner-01.webp", alt: "우주를 배경으로 한 훈버스 크리에이터 모집 배너", title: "당신의 창작 세계를 훈버스에서 펼쳐보세요", subtitle: "애니메이션 · 영화 · 만화 · 음악 크리에이터 모집", href: "/creator-join/" },
   { id: "sponsor-2", image: "/ads/sponsor-banner-02.webp", alt: "훈버스 자체 제작 광고 배너 2", title: "창작 애니메이션과 이야기", subtitle: "새로운 작품을 훈버스에서", href: "" },
   { id: "sponsor-3", image: "/ads/sponsor-banner-03.webp", alt: "훈버스 자체 제작 광고 배너 3", title: "창작자와 팬이 만나는 공간", subtitle: "당신의 다음 즐겨찾기를 찾아보세요", href: "" },
 ];
