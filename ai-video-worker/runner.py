@@ -4,7 +4,6 @@ from __future__ import annotations
 import json
 import logging
 import os
-import shutil
 import subprocess
 import tempfile
 import time
@@ -13,7 +12,6 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-import boto3
 import firebase_admin
 from firebase_admin import credentials, firestore
 from google.cloud.firestore_v1 import transactional
@@ -23,10 +21,6 @@ log = logging.getLogger("hoonverse-ai-video")
 
 PROJECT_ID = os.environ["FIREBASE_PROJECT_ID"]
 SERVICE_ACCOUNT_JSON = os.environ["FIREBASE_SERVICE_ACCOUNT_JSON"]
-R2_ACCOUNT_ID = os.environ["R2_ACCOUNT_ID"]
-R2_ACCESS_KEY_ID = os.environ["R2_ACCESS_KEY_ID"]
-R2_SECRET_ACCESS_KEY = os.environ["R2_SECRET_ACCESS_KEY"]
-R2_BUCKET = os.environ["R2_BUCKET"]
 WAN_REPO_DIR = Path(os.getenv("WAN_REPO_DIR", "/content/Wan2.2"))
 WAN_MODEL_DIR = Path(os.getenv("WAN_MODEL_DIR", "/content/Wan2.2-TI2V-5B"))
 POLL_SECONDS = max(5, int(os.getenv("POLL_SECONDS", "15")))
@@ -38,13 +32,6 @@ if not firebase_admin._apps:
     service_account = json.loads(SERVICE_ACCOUNT_JSON)
     firebase_admin.initialize_app(credentials.Certificate(service_account), {"projectId": PROJECT_ID})
 db = firestore.client()
-r2 = boto3.client(
-    "s3",
-    endpoint_url=f"https://{R2_ACCOUNT_ID}.r2.cloudflarestorage.com",
-    aws_access_key_id=R2_ACCESS_KEY_ID,
-    aws_secret_access_key=R2_SECRET_ACCESS_KEY,
-    region_name="auto",
-)
 
 def update_job(ref, **fields: Any) -> None:
     fields["updatedAt"] = firestore.SERVER_TIMESTAMP
@@ -147,14 +134,14 @@ def run_generation(job: dict[str, Any], job_id: str, work_dir: Path) -> Path:
         "--save_file", str(output_file),
     ]
 
-    image_key = job.get("inputImageKey")
+    input_drive_path = job.get("inputDrivePath")
     if job.get("mode") == "image-to-video":
-        if not isinstance(image_key, str) or not image_key.startswith("ai-video-input/"):
-            raise ValueError("invalid_input_image_key")
-        image_path = work_dir / "input-image"
-        response = r2.get_object(Bucket=R2_BUCKET, Key=image_key)
-        with image_path.open("wb") as target:
-            shutil.copyfileobj(response["Body"], target)
+        if not isinstance(input_drive_path, str) or not input_drive_path.strip():
+            raise ValueError("missing_input_drive_path")
+        drive_root = Path(os.getenv("GOOGLE_DRIVE_INPUT_DIR", "/content/drive/MyDrive/HOONVERSE/AI Video Inputs")).resolve()
+        image_path = (drive_root / input_drive_path).resolve()
+        if drive_root not in image_path.parents or not image_path.is_file():
+            raise ValueError("input_drive_file_not_found_or_outside_folder")
         command.extend(["--image", str(image_path)])
     elif job.get("mode") != "text-to-video":
         raise ValueError("invalid_generation_mode")
@@ -180,13 +167,8 @@ def run_generation(job: dict[str, Any], job_id: str, work_dir: Path) -> Path:
     return output_file
 
 def delete_input_image(job: dict[str, Any]) -> None:
-    key = job.get("inputImageKey")
-    owner_uid = job.get("ownerUid")
-    if isinstance(key, str) and isinstance(owner_uid, str) and key.startswith(f"ai-video-input/{owner_uid}/"):
-        try:
-            r2.delete_object(Bucket=R2_BUCKET, Key=key)
-        except Exception:
-            log.exception("Could not remove input image object")
+    # Drive inputs belong to the user and are never deleted automatically.
+    return
 
 def process_job(ref, job: dict[str, Any]) -> None:
     job_id = ref.id
@@ -196,16 +178,18 @@ def process_job(ref, job: dict[str, Any]) -> None:
             update_job(ref, progress=15)
             output_file = run_generation(job, job_id, work_dir)
             update_job(ref, progress=90)
-            output_key = f"ai-video-output/{job['ownerUid']}/{job_id}.mp4"
-            r2.upload_file(
-                str(output_file), R2_BUCKET, output_key,
-                ExtraArgs={"ContentType": "video/mp4", "CacheControl": "private, no-store"},
-            )
+            output_root = Path(os.getenv("GOOGLE_DRIVE_OUTPUT_DIR", "/content/drive/MyDrive/HOONVERSE/AI Videos")).resolve()
+            output_root.mkdir(parents=True, exist_ok=True)
+            drive_output = output_root / f"{job_id}.mp4"
+            shutil.copy2(output_file, drive_output)
+            drive_relative_path = str(drive_output.relative_to(Path("/content/drive/MyDrive").resolve()))
             update_job(
                 ref,
                 status="completed",
                 progress=100,
-                outputKey=output_key,
+                outputKey=None,
+                outputDrivePath=drive_relative_path,
+                outputDriveUrl="https://drive.google.com/drive/my-drive",
                 outputUrl=None,
                 completedAt=firestore.SERVER_TIMESTAMP,
                 workerId=WORKER_ID,
@@ -228,7 +212,7 @@ def process_job(ref, job: dict[str, Any]) -> None:
         except Exception as error:
             code = str(error)[:80] or "generation_failed"
             attempts = int(job.get("attemptCount", 1))
-            if attempts < MAX_ATTEMPTS and code in {"worker_interrupted", "network_error", "r2_upload_failed"}:
+            if attempts < MAX_ATTEMPTS and code in {"worker_interrupted", "network_error", "drive_save_failed"}:
                 update_job(ref, status="queued", progress=0, errorCode=code, workerId=None)
             else:
                 update_job(ref, status="failed", progress=0, errorCode=code, workerId=WORKER_ID)
