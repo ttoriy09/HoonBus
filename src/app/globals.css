@@ -1063,3 +1063,22 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .hv-ai-video-mobile-link{display:flex;flex:1;flex-direction:column;align-items:center;gap:3px;color:var(--cyan);font-size:17px;text-decoration:none}
 .hv-ai-video-mobile-link small{font-size:9px}
 @media(max-width:800px){.hv-ai-video-page{padding:18px 14px 35px}.hv-ai-video-panel{padding:17px;border-radius:18px}.hv-ai-video-panel-title h2{font-size:18px}.hv-ai-video-actions{display:grid;grid-template-columns:1fr 1fr}.hv-ai-video-actions .hv-ai-video-button{padding:10px 8px;font-size:11px}}
+
+/* Sponsor banner carousel */
+.hv-sponsor-wrap{width:100%;margin:22px 0 8px}
+.hv-sponsor-frame{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:20px;background:linear-gradient(110deg,#171331,#123047 55%,#321947);box-shadow:0 12px 38px rgba(35,24,82,.18)}
+.hv-sponsor-slide{display:block;position:relative;width:100%;aspect-ratio:5.1/1;min-height:112px;max-height:230px;overflow:hidden;text-decoration:none;color:inherit}
+.hv-sponsor-slide img{display:block;width:100%;height:100%;min-height:112px;max-height:230px;object-fit:cover}
+.hv-sponsor-placeholder{min-height:112px;height:100%;padding:26px 7%;display:flex;flex-direction:column;justify-content:center;gap:5px;background:radial-gradient(70% 140% at 88% 15%,rgba(56,189,248,.28),transparent 65%),linear-gradient(105deg,#211044,#123047 62%,#39204c)}
+.hv-sponsor-placeholder span{font-size:10px;letter-spacing:2px;font-weight:900;color:#9deaff}
+.hv-sponsor-placeholder b{font-size:clamp(17px,2.7vw,29px);letter-spacing:-.7px;color:#fff}
+.hv-sponsor-placeholder small{font-size:clamp(10px,1.2vw,13px);color:#d8d4ef}
+.hv-sponsor-placeholder em{position:absolute;right:18px;bottom:16px;font-size:9px;font-style:normal;color:#d8d4ef99}
+.hv-sponsor-disclosure{position:absolute;z-index:3;right:12px;top:10px;padding:5px 9px;border:1px solid rgba(255,255,255,.24);border-radius:999px;background:rgba(7,8,20,.62);backdrop-filter:blur(10px);font-size:9px;font-weight:700;letter-spacing:.2px;color:#fff}
+.hv-sponsor-controls{position:absolute;z-index:4;left:12px;bottom:10px;display:flex;align-items:center;gap:7px}
+.hv-sponsor-controls>button{width:25px;height:25px;display:grid;place-items:center;border:1px solid rgba(255,255,255,.3);border-radius:50%;background:rgba(5,8,20,.55);color:#fff;font-size:18px;line-height:1}
+.hv-sponsor-controls>div{display:flex;align-items:center;gap:5px;padding:6px 8px;border-radius:999px;background:rgba(5,8,20,.48)}
+.hv-sponsor-controls>div button{width:6px;height:6px;padding:0;border:0;border-radius:999px;background:rgba(255,255,255,.5)}
+.hv-sponsor-controls>div button.active{width:17px;background:#fff}
+@media(max-width:800px){.hv-sponsor-wrap{margin:15px 0 0}.hv-sponsor-frame{border-radius:15px}.hv-sponsor-slide,.hv-sponsor-slide img{min-height:100px;max-height:165px}.hv-sponsor-placeholder{min-height:100px;padding:22px 5%}.hv-sponsor-placeholder em{right:12px;bottom:11px}.hv-sponsor-disclosure{right:8px;top:8px;font-size:8px;padding:4px 7px}.hv-sponsor-controls{left:8px;bottom:8px}}
+@media(prefers-reduced-motion:reduce){.hv-sponsor-slide img{transition:none!important}}
