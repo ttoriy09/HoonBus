@@ -1,37 +1,30 @@
-# HOONVERSE Wan2.2 GPU Runner
+# HOONVERSE Wan2.2 Colab Worker — Google Drive edition
 
-This process polls Firestore; it does not expose an HTTP server and does not create a public tunnel.
+이 워커는 R2나 Cloudflare Worker를 사용하지 않습니다.
 
-## Runtime requirements
+## 무료 우선 구성
 
-- Python 3.10/3.11 recommended.
-- NVIDIA CUDA GPU.
-- Wan2.2 official TI2V-5B model files.
-- The official Wan2.2 README states the 720p TI2V-5B single-GPU path needs at least 24 GB VRAM. A smaller free GPU may fail with CUDA OOM. The Colab notebook stops early if detected VRAM is below 24 GiB.
-- One runner process per GPU runtime. The runner processes one generation at a time.
+1. Colab에서 본인 Google Drive를 `/content/drive`에 마운트합니다.
+2. 생성 MP4는 `MyDrive/HOONVERSE/AI Videos`에 저장됩니다.
+3. I2V 입력 이미지는 `MyDrive/HOONVERSE/AI Video Inputs`에 사용자가 직접 올립니다.
+4. Firestore에는 작업 상태와 Drive 내 상대 경로만 기록합니다.
 
-## Install in Colab
+## Colab Secrets
 
-Use `notebooks/hoonverse-wan22-video-worker.ipynb`. It clones the official Wan2.2 repository and this project branch, installs dependencies, downloads `Wan-AI/Wan2.2-TI2V-5B`, checks GPU VRAM, reads credentials from Colab Secrets and starts the queue runner.
+필수 Secret은 `FIREBASE_SERVICE_ACCOUNT_JSON` 하나입니다. Firestore 작업 큐에 필요한 최소 권한의 서비스 계정을 사용하세요. JSON 비밀값을 노트북 셀, GitHub, 채팅에 입력하지 마세요.
 
-## Required Colab Secrets
+## Firestore job fields
 
-- `FIREBASE_SERVICE_ACCOUNT_JSON`: JSON contents of a dedicated Firebase service account with only the Firestore read/write permissions required for `aiVideoJobs`.
-- `R2_ACCOUNT_ID`
-- `R2_ACCESS_KEY_ID`
-- `R2_SECRET_ACCESS_KEY`
-- `R2_BUCKET`: private bucket name, normally `hoonverse-ai-video`.
+- T2V: `mode: "text-to-video"`
+- I2V: `mode: "image-to-video"`, `inputDrivePath`는 `AI Video Inputs` 폴더 기준 상대 경로
+- 완료 결과: `outputDrivePath`, `outputDriveUrl` (비공개 Drive 계정에서 직접 확인)
 
-Do not paste these values into ChatGPT, notebook source, GitHub, or public logs. Never use a broad project Owner key for this worker. The R2 bucket must remain private.
+## 제한 및 비용 보호
 
-## Job behavior
+- Colab 무료 GPU는 보장되지 않습니다. GPU가 없거나 VRAM이 부족하면 실행하지 말고 나중에 재시도하세요.
+- 유료 Colab, 유료 Drive/Workspace, 유료 API를 선택하지 마세요.
+- Drive 무료 용량은 Google 계정의 기존 저장 공간과 공유됩니다.
+- 결과 파일은 비공개로 저장되며 자동으로 공개 공유하지 않습니다.
+- Drive에서 파일을 내려받은 뒤 훈버스의 기존 업로드 기능으로 게시하는 수동 흐름을 우선 사용합니다.
 
-- Reads `aiVideoJobs` where `status == queued`.
-- Uses a Firestore transaction to claim one job as `processing`.
-- Reads an optional input image from private R2.
-- Runs official `Wan2.2/generate.py --task ti2v-5B`; without `--image` it performs text-to-video, with `--image` it performs image-to-video.
-- Uploads output to `ai-video-output/{uid}/{jobId}.mp4` in private R2.
-- Writes `completed`, `outputKey`, and progress to Firestore.
-- The Cloudflare Worker issues 15-minute signed preview links to the owner. It serves a permanent public route only after the matching work/short document is approved in Firestore.
-
-A Colab session ending stops the runner, not the Firestore queue. When a compatible GPU runtime is started again, the runner resumes queued jobs. An interrupted job older than two hours is recovered at startup, subject to its retry limit.
+실행 노트북: `notebooks/hoonverse-wan22-video-worker.ipynb`
