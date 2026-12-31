@@ -298,6 +298,19 @@ service cloud.firestore {
       allow update: if false;
     }
 
+    match /aiVideoUsage/{userId} {
+      allow read: if signedIn() && request.auth.uid == userId;
+      allow create: if signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.activeJobs == 1;
+      allow update: if signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.activeJobs == resource.data.activeJobs + 1
+        && request.resource.data.activeJobs <= 2
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["activeJobs", "updatedAt"]);
+      allow delete: if false;
+    }
+
     match /aiVideoJobs/{jobId} {
       allow read: if signedIn() && resource.data.ownerUid == request.auth.uid;
       allow create: if signedIn()
@@ -312,6 +325,14 @@ service cloud.firestore {
         && request.resource.data.outputUrl == null
         && request.resource.data.outputKey == null
         && request.resource.data.attemptCount == 0
+        && request.resource.data.activeCountReleased == false
+        && existsAfter(/databases/$(database)/documents/aiVideoUsage/$(request.auth.uid))
+        && getAfter(/databases/$(database)/documents/aiVideoUsage/$(request.auth.uid)).data.activeJobs <= 2
+        && ((!exists(/databases/$(database)/documents/aiVideoUsage/$(request.auth.uid))
+            && getAfter(/databases/$(database)/documents/aiVideoUsage/$(request.auth.uid)).data.activeJobs == 1)
+          || (exists(/databases/$(database)/documents/aiVideoUsage/$(request.auth.uid))
+            && getAfter(/databases/$(database)/documents/aiVideoUsage/$(request.auth.uid)).data.activeJobs
+              == get(/databases/$(database)/documents/aiVideoUsage/$(request.auth.uid)).data.activeJobs + 1))
         && ((request.resource.data.mode == "text-to-video" && request.resource.data.inputImageKey == null)
           || (request.resource.data.mode == "image-to-video"
             && request.resource.data.inputImageKey is string
