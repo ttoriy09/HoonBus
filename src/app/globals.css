@@ -1018,3 +1018,19 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .caebot-shortcuts button:hover{transform:translateY(-2px);border-color:#38bdf8}
 .caebot-thinking{padding:12px 15px;border:1px solid #38bdf844;border-radius:14px;background:rgba(56,189,248,.07);color:#b9ecff}
 @media(max-width:760px){.caebot-messages{max-height:calc(100vh - 300px);padding:14px}.caebot-message{padding:17px;border-radius:16px}.caebot-message.user{max-width:92%}.caebot-message.assistant p{font-size:13px;line-height:1.85}}
+
+
+/* HOONVERSE Creator Recruitment 01 banner */
+.hv-creator-banner{margin:22px 0 10px;overflow:hidden;border:1px solid var(--line);border-radius:20px;background:#100c2a;box-shadow:0 14px 40px rgba(25,15,65,.2)}
+.hv-creator-banner-link{position:relative;display:block;min-height:210px;aspect-ratio:16/5;max-height:330px;overflow:hidden;color:#fff;text-decoration:none}
+.hv-creator-banner-link>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.hv-creator-banner-shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(9,6,28,.94) 0%,rgba(13,8,37,.78) 43%,rgba(9,7,28,.06) 100%)}
+.hv-creator-banner-copy{position:absolute;inset:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:8px;padding:28px 5%;max-width:75%;text-shadow:0 2px 12px #08051c}
+.hv-creator-banner-copy small{font-size:10px;font-weight:900;letter-spacing:.16em;color:#b7eaff}
+.hv-creator-banner-copy strong{font-size:clamp(21px,3.1vw,38px);line-height:1.2;letter-spacing:-.04em}
+.hv-creator-banner-copy em{font-size:clamp(10px,1.2vw,13px);font-style:normal;color:#e7e5ff}
+.hv-creator-banner-copy>b{display:inline-flex;gap:10px;align-items:center;margin-top:5px;padding:10px 16px;border-radius:999px;background:linear-gradient(100deg,#7c3aed,#0ea5e9);font-size:12px}
+.hv-creator-banner-copy>b i{font-style:normal}
+.hv-creator-banner-ad{position:absolute;right:12px;top:12px;padding:5px 9px;border:1px solid #ffffff55;border-radius:999px;background:#070817a8;font-size:9px;font-weight:800}
+.hv-creator-banner-link:focus-visible{outline:3px solid #38bdf8;outline-offset:-4px}
+@media(max-width:700px){.hv-creator-banner{margin:14px 0 6px;border-radius:14px}.hv-creator-banner-link{min-height:190px;aspect-ratio:4/3}.hv-creator-banner-shade{background:linear-gradient(90deg,rgba(9,6,28,.94),rgba(13,8,37,.72) 70%,rgba(9,7,28,.28))}.hv-creator-banner-copy{max-width:94%;padding:22px 5%;gap:7px}.hv-creator-banner-copy strong{font-size:clamp(20px,6vw,29px)}.hv-creator-banner-copy em{max-width:92%;line-height:1.5}.hv-creator-banner-ad{right:8px;top:8px;font-size:8px}}
