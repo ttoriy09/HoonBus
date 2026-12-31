@@ -5,6 +5,7 @@ compatibility_date = "2026-12-31"
 [vars]
 FIREBASE_PROJECT_ID = "hooniverse-6dc53"
 ALLOWED_ORIGIN = "https://hooniverse-6dc53-22025.web.app"
+FIREBASE_WEB_API_KEY = "SET_FROM_FIREBASE_WEB_API_KEY"
 
 [[r2_buckets]]
 binding = "AI_VIDEO_BUCKET"
