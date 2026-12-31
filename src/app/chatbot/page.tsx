@@ -8,15 +8,12 @@ import { httpsCallable } from "firebase/functions";
 type ChatMessage = { role: "user" | "assistant"; content: string; createdAt: number };
 type Conversation = { id: string; title: string; messages: ChatMessage[]; updatedAt: number };
 const STORAGE_KEY = "caebot-conversations-v2";
-const MODEL_ID = "Qwen3-0.6B-q4f16_1-MLC";
-const FALLBACK_MODEL_ID = "Qwen3-0.6B-q4f16_1-MLC";
 const welcome = "안녕하세요! 창작을 돕는 캐봇입니다. 세계관 설정, 캐릭터, 시놉시스, 대본, 장면 구성과 이미지 프롬프트를 함께 정리해 볼 수 있어요. 공식 설정과 새롭게 제안하는 아이디어는 구분해서 답할게요.";
 function makeConversation(): Conversation {
   return { id: "chat-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7), title: "새 창작 대화", messages: [{ role: "assistant", content: welcome, createdAt: Date.now() }], updatedAt: Date.now() };
 }
 
 export default function CaebotPage() {
-  const engineRef = useRef<MLCEngine | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activeId, setActiveId] = useState("");
@@ -26,7 +23,7 @@ export default function CaebotPage() {
   const [status, setStatus] = useState("모델 미실행 · 캐봇 서버 연결 전");
   const [progress, setProgress] = useState(0);
   const [ready, setReady] = useState(false);
-  const [activeModel, setActiveModel] = useState("Qwen3 0.6B · 저메모리 추론 모드");
+  const [activeModel, setActiveModel] = useState("CABOT · 서버 추론 모델");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [attachmentName, setAttachmentName] = useState("");
@@ -43,7 +40,6 @@ export default function CaebotPage() {
     setLoaded(true);
   }, []);
   useEffect(() => { if (loaded) localStorage.setItem(STORAGE_KEY, JSON.stringify(conversations.slice(0, 80))); }, [conversations, loaded]);
-  useEffect(() => () => { const engine = engineRef.current; engineRef.current = null; if (engine) void engine.unload().catch(() => undefined); }, []);
   const active = useMemo(() => conversations.find((item) => item.id === activeId) ?? conversations[0], [conversations, activeId]);
   const messages = active?.messages ?? [];
   useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [messages.length, busy]);
@@ -166,7 +162,7 @@ export default function CaebotPage() {
           <button className="caebot-tool-card" onClick={() => setPrompt("내 작품을 위한 세계관 바이블을 구성해 줘. 배경, 규칙, 역사, 주요 장소, 인물 관계를 표로 정리해 줘.")}><span>◇</span><b>세계관 설계</b><small>설정과 인물 관계 정리</small></button>
           <button className="caebot-tool-card" onClick={() => setPrompt("내 아이디어를 3막 구조의 시놉시스와 주요 장면 목록으로 발전시켜 줘.")}><span>▤</span><b>스토리 기획</b><small>시놉시스와 장면 구성</small></button>
           <button className="caebot-tool-card" onClick={() => setPrompt("아래 장면을 영상 제작용 스토리보드 표로 바꿔 줘. 컷 번호, 화면 구성, 인물 행동, 카메라, 배경, 대사, 길이를 포함해 줘.")}><span>▣</span><b>스토리보드 보조</b><small>컷·카메라·대사 정리</small></button>
-          <div className="caebot-model-card"><b>캐봇 추론 서버</b><span>{activeModel}</span><small>WebLLM · WebGPU · 추론 모드</small><div className="caebot-progress"><span style={{ width: progress + "%" }}/></div><small>{status}</small></div>
+          <div className="caebot-model-card"><b>캐봇 추론 서버</b><span>{activeModel}</span><small>FastAPI · llama.cpp · 서버 추론</small><div className="caebot-progress"><span style={{ width: progress + "%" }}/></div><small>{status}</small></div>
         </aside>
       </section>
       <footer className="caebot-footer">CAEBOT · 독립 창작 AI 서비스 · AI 결과물은 창작자가 검토하고 확정해야 합니다.</footer>
