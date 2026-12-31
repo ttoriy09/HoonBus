@@ -68,7 +68,6 @@ function constantTimeEqual(a: string, b: string): boolean {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const origin = request.headers.get("origin") ?? "";
-    const requestPath = new URL(request.url).pathname;
     const isSignedRead = request.method === "GET" || request.method === "HEAD";
     if ((origin && origin !== env.ALLOWED_ORIGIN) || (!origin && !isSignedRead)) {
       return json({ error: "origin_not_allowed" }, 403, env.ALLOWED_ORIGIN);
