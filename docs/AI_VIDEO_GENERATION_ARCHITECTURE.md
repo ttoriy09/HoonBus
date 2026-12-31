@@ -122,3 +122,27 @@
 6. 실제 T2V/I2V 테스트 및 숏카/창작 애니 검수 흐름 확인
 
 실제 GPU 생성 테스트는 사용자가 Colab 런타임을 실행하고 GPU가 할당된 뒤에만 가능합니다.
+
+
+## 7. 구현된 1차 코드의 실제 저장/공개 정책
+
+- R2 버킷은 **비공개**로 유지합니다. 입력 이미지와 생성 MP4 모두 R2에 저장합니다.
+- 사용자 미리보기는 Cloudflare Worker가 Firebase ID token으로 소유자를 확인한 뒤 15분짜리 HMAC 서명 URL을 발급합니다.
+- 게시 버튼은 기존 Firebase Storage로 파일을 복사하지 않습니다. Firestore의 `shorts` 또는 `works` 문서에 `aiVideoOutputKey`를 저장하고, Worker의 공개 미디어 경로를 URL로 등록합니다.
+- 공개 미디어 경로는 Firestore REST API에서 문서를 확인합니다. 숏카는 `moderationStatus == approved`, 창작 애니는 `published == true`, `visibility == public`, `moderationStatus == approved`인 경우에만 R2 객체를 반환합니다.
+- 따라서 게시 신청 직후에는 본인만 임시 미리보기를 볼 수 있고, 운영자 승인 전에는 일반 방문자에게 영상이 노출되지 않습니다.
+- Worker의 `FIREBASE_WEB_API_KEY`는 Firebase 클라이언트 공개 키이며, Admin 서비스 계정 키와는 다릅니다. Worker의 `DOWNLOAD_SIGNING_SECRET`와 GPU Runner의 R2 비밀키/서비스 계정 JSON은 비밀 저장소에만 둡니다.
+
+## 8. 코드 위치
+
+- UI: `src/app/ai-video/page.tsx`
+- 훈버스 메뉴: `src/components/hoonverse-app.tsx`
+- 스타일: `src/app/globals.css`
+- Firestore 보안 규칙: `firestore.rules`
+- Cloudflare Worker: `cloudflare/ai-video-upload-worker/`
+- GPU Runner: `ai-video-worker/runner.py`
+- Colab 노트북: `notebooks/hoonverse-wan22-video-worker.ipynb`
+
+## 9. 운영상 제한
+
+이 1차 코드는 비동기 작업 큐와 연결 구조를 구현하지만, GPU 워커가 실행 중이지 않으면 작업은 계속 `queued` 상태에 남습니다. 생성 완료까지 걸리는 시간은 GPU 할당, VRAM, 모델 다운로드, 세션 제한에 좌우됩니다. Colab에서 24GB VRAM 미만 GPU가 할당되면 노트북은 실행을 중단합니다. 이 제한은 우회하지 않습니다.
