@@ -44,9 +44,6 @@ export const generateImageOnColab = onCall({ region: "asia-northeast3", timeoutS
   if (width !== 512 || height !== 512) throw new HttpsError("invalid-argument", "현재 이미지 크기는 512×512만 지원합니다.");
   const blocked = ["sexual", "porn", "nude", "explicit", "자위", "성행위", "노골적 성", "아동 성착취"];
   if (blocked.some((term) => prompt.toLowerCase().includes(term))) throw new HttpsError("invalid-argument", "이 요청은 이미지 제작 정책에 따라 처리할 수 없습니다.");
-  const config = await CONFIG_REF.get();
-  if (!config.exists || config.data()?.enabled !== true) throw new HttpsError("unavailable", "Colab 이미지 서버가 아직 등록되지 않았습니다.");
-  const { endpoint, apiKey } = config.data() as { endpoint: string; apiKey: string };
   const limitRef = db.collection("imageGenerationLimits").doc(auth.uid);
   const day = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
   await db.runTransaction(async (tx) => {
@@ -55,6 +52,9 @@ export const generateImageOnColab = onCall({ region: "asia-northeast3", timeoutS
     if (count >= 20) throw new HttpsError("resource-exhausted", "하루 이미지 생성 요청 한도(20회)에 도달했습니다.");
     tx.set(limitRef, { day, count: count + 1, updatedAt: FieldValue.serverTimestamp() });
   });
+  const config = await CONFIG_REF.get();
+  if (!config.exists || config.data()?.enabled !== true) throw new HttpsError("unavailable", "Colab 이미지 서버가 아직 등록되지 않았습니다.");
+  const { endpoint, apiKey } = config.data() as { endpoint: string; apiKey: string };
   try {
     const response = await fetch(endpoint + "/generate", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + apiKey }, body: JSON.stringify({ prompt, width, height }), signal: AbortSignal.timeout(210000) });
     if (!response.ok) throw new Error("worker-http-" + response.status);

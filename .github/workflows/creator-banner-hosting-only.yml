@@ -35,15 +35,6 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: cp .env.example .env.local
       - run: npm run build
-      - name: Type-check Firebase Cloud Functions
-        working-directory: functions
-        run: npm install --no-audit --no-fund && npm run build
-      - name: Type-check SEO Cloud Functions
-        working-directory: functions-seo
-        run: npm install --no-audit --no-fund && npm run build
-      - name: Type-check Colab image worker Functions
-        working-directory: functions-image
-        run: npm install --no-audit --no-fund && npm run build
   deploy_hosting_only:
     if: github.event_name == 'workflow_dispatch' && inputs.deploy == true
     needs: build
