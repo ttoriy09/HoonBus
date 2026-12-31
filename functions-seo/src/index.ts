@@ -44,7 +44,7 @@ export const workPage = onRequest({ region: "asia-northeast3", timeoutSeconds: 3
 // A live sitemap ensures newly published public works become discoverable without rebuilding the static app.
 export const workSitemap = onRequest({ region: "asia-northeast3", timeoutSeconds: 30, memory: "256MiB" }, async (_req, res) => {
   const site = "https://hooniverse-6dc53-22025.web.app";
-  const staticPaths = ["/", "/intro/", "/terms/", "/privacy/", "/youth-safety/", "/chatbot/", "/chatbot/about/", "/frame-studio/", "/image-studio/", "/updates/", "/creator-earnings/", "/cherry-wiki/"];
+  const staticPaths = ["/", "/anime/", "/movies/", "/books/", "/music/", "/creator-join/", "/intro/", "/terms/", "/privacy/", "/youth-safety/", "/chatbot/", "/chatbot/about/", "/frame-studio/", "/image-studio/", "/updates/", "/creator-earnings/", "/cherry-wiki/"];
   const xmlEscape = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\"/g, "&quot;").replace(/'/g, "&apos;");
   try {
     const snap = await db.collection("works").where("published", "==", true).where("visibility", "==", "public").limit(5000).get();
