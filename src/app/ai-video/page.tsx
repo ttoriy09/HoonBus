@@ -190,7 +190,7 @@ export default function AiVideoPage() {
       const title = job.prompt.trim().slice(0, 80) || "AI 생성 영상";
       if (destination === "shorts") {
         const shortRef = doc(collection(db, "shorts"));
-        const storagePath = `r2://${job.outputKey}`;
+        const storagePath = "";
         const videoURL = `${uploadEndpoint}/public/shorts/${shortRef.id}`;
         await setDoc(shortRef, {
           title,
