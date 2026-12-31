@@ -38,6 +38,7 @@ export default function AiVideoPage() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [rightsConfirmed, setRightsConfirmed] = useState(false);
+  const [inputRightsConfirmed, setInputRightsConfirmed] = useState(false);
   const [publishingId, setPublishingId] = useState("");
   const [kidsCreator, setKidsCreator] = useState(false);
 
@@ -107,6 +108,7 @@ export default function AiVideoPage() {
     event.preventDefault();
     if (!user || !db) return setNotice("로그인 후 이용할 수 있습니다.");
     if (!prompt.trim() || prompt.trim().length > 1200) return setNotice("프롬프트를 1~1,200자로 입력해 주세요.");
+    if (imageFile && !inputRightsConfirmed) return setNotice("첨부 이미지의 저작권·초상권 등 이용 권리를 먼저 확인해 주세요.");
     if (!uploadEndpoint) return setNotice("AI 영상 업로드 서버 주소가 아직 설정되지 않았습니다.");
     if (imageFile && (!["image/jpeg", "image/png", "image/webp"].includes(imageFile.type) || imageFile.size > 10 * 1024 * 1024)) {
       return setNotice("시작 이미지는 JPG, PNG, WebP 형식이며 10MB 이하여야 합니다.");
@@ -159,6 +161,7 @@ export default function AiVideoPage() {
       });
       setPrompt("");
       setImageFile(null);
+      setInputRightsConfirmed(false);
       setRightsConfirmed(false);
       setNotice("생성 작업이 대기열에 등록되었습니다. GPU 워커가 실행 중일 때 순서대로 처리됩니다.");
     } catch (error) {
@@ -286,6 +289,7 @@ export default function AiVideoPage() {
               <div className="hv-ai-video-upload">
                 <label className="hv-ai-video-label">시작 이미지 (선택사항 · 첨부하면 Image-to-Video)<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setImageFile(event.target.files?.[0] ?? null)} /></label>
                 {imagePreview && <img src={imagePreview} alt="시작 이미지 미리보기" />}
+                {imageFile && <label className="hv-ai-video-rights"><input type="checkbox" checked={inputRightsConfirmed} onChange={(event) => setInputRightsConfirmed(event.target.checked)} /> 첨부한 이미지에 대한 이용 권한이 있으며, 타인의 사진·개인정보를 허락 없이 사용하지 않았습니다.</label>}
               </div>
               <p className="hv-ai-video-hint">이미지를 첨부하지 않으면 Text-to-Video로 생성합니다. 현재는 단일 GPU 작업만 처리하며 무료 GPU 사용량에 따라 대기 시간이 달라집니다.</p>
               <button className="hv-ai-video-button primary" disabled={busy || !prompt.trim()}>{busy ? "작업 등록 중…" : "✦ AI 영상 생성 요청"}</button>
