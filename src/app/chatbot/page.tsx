@@ -157,7 +157,7 @@ export default function CaebotPage() {
     <main className="caebot-page caebot-workspace">
       <header className="caebot-header">
         <Link href="/" className="caebot-back">← 훈버스로 나가기</Link>
-        <div className="caebot-brand-lockup"><span className="caebot-brand-mark">✦</span><div><span className="caebot-eyebrow">CREATIVE AI WORKSPACE</span><h1>CAEBOT <small>창작 AI 스튜디오</small></h1><p>사용자 편의성 · 비용 걱정 없는 창작 환경</p></div></div>
+        <div className="caebot-brand-lockup"><span className="caebot-brand-mark">✦</span><div><span className="caebot-eyebrow">DEEP COSMOS · CREATIVE WORKSPACE</span><h1>HOONSPHERE <small>AI CREATIVE AGENT</small></h1><p>사용자 편의성 · 비용 걱정 없는 창작 환경</p></div></div>
         <nav className="caebot-service-nav"><Link href="/chatbot/about/">서비스 소개</Link><Link href="/frame-studio/">프레임 투 비디오</Link><Link href="/image-studio/">AI 이미지 생성</Link><Link href="/updates/">업데이트 로그</Link><Link href="/" className="caebot-home-link">훈버스 홈 ↗</Link></nav>
       </header>
       <section className="caebot-shell">
@@ -174,8 +174,8 @@ export default function CaebotPage() {
           <div className="caebot-chat-toolbar"><button className="caebot-mobile-history" onClick={() => setShowHistory(!showHistory)}>☰ 기록</button><div><b>{active?.title ?? "새 창작 대화"}</b><small>{ready ? "● 기기 내 AI 실행 중" : "○ AI 시작 전"}</small></div><button onClick={exportConversation} disabled={!active}>대화 내보내기 ↓</button></div>
           <div className="caebot-messages">
             {!ready && <div className="caebot-model-welcome"><span>✦</span><h2>창작의 다음 장면을 함께 설계해요.</h2><p>먼저 기기에서 오픈소스 AI 모델을 실행하면 대화와 창작 도구를 사용할 수 있습니다.</p><button className="caebot-start" onClick={startLocalModel} disabled={busy}>{busy ? "모델 준비 중…" : "기기에서 AI 시작"}</button><div className="caebot-progress"><span style={{ width: progress + "%" }}/></div><small>{status}</small></div>}
-            {messages.map((message, index) => <article className={"caebot-message " + message.role} key={activeId + "-" + index}><b>{message.role === "assistant" ? "✦ CAEBOT" : "나"}</b><p>{message.content}</p></article>)}
-            {busy && ready && <div className="caebot-thinking">캐봇이 창작 아이디어를 정리하고 있어요…</div>}<div ref={messagesEndRef}/>
+            {messages.map((message, index) => <article className={"caebot-message " + message.role} key={activeId + "-" + index}><b>{message.role === "assistant" ? "✦ HOONSPHERE" : "나"}</b><p>{message.content}</p></article>)}
+            {busy && ready && <div className="caebot-thinking">Hoonsphere가 창작 아이디어를 정리하고 있어요…</div>}<div ref={messagesEndRef}/>
           </div>
           {messages.length <= 1 && <div className="caebot-shortcuts" aria-label="추천 질문">{shortcuts.map((item) => <button type="button" key={item} onClick={() => setPrompt(item)}>{item} ↗</button>)}</div>}
           <form className="caebot-input" onSubmit={sendMessage}>
@@ -196,7 +196,7 @@ export default function CaebotPage() {
           <div className="caebot-model-card"><b>기기 내 언어 모델</b><span>{activeModel}</span><small>WebLLM · WebGPU · 추론 모드</small><div className="caebot-progress"><span style={{ width: progress + "%" }}/></div><small>{status}</small></div>
         </aside>
       </section>
-      <footer className="caebot-footer">CAEBOT · 독립 창작 AI 서비스 · AI 결과물은 창작자가 검토하고 확정해야 합니다.</footer>
+      <footer className="caebot-footer">HOONSPHERE · 독립 창작 AI 서비스 · AI 결과물은 창작자가 검토하고 확정해야 합니다.</footer>
     </main>
   );
 }
