@@ -114,7 +114,7 @@ export default function CaebotPage() {
     const chatId = active.id; const next = [...active.messages, { role: "user" as const, content: text, createdAt: Date.now() }];
     updateMessages(chatId, next); setPrompt(""); setBusy(true); setError("");
     try {
-      const system = "당신은 캐봇, 창작과 학습을 돕는 한국어 추론형 AI다. 복잡한 질문은 목표와 조건을 파악하고, 여러 접근법을 비교한 뒤 근거가 있는 결론과 실행 단계를 구조화해 답하라. 내부 추론 원문을 노출하지 말고 핵심 근거·가정·결론만 설명하라. 아이디어 발상, 세계관 정리, 캐릭터 설계, 시놉시스, 대본, 장면 분할, 스토리보드, 이미지·영상 프롬프트, 작품 소개와 제작 계획을 돕는다. 공식 설정과 제안을 구분하고 모르는 사실은 지어내지 않는다. 필요한 정보가 부족하면 핵심 질문 하나를 한다. 저작권을 존중하고 특정 생존 작가나 스튜디오의 고유 스타일 복제 대신 일반적인 시각적 특징으로 제안한다. 미성년자에게 안전하고 연령에 적합하게 답한다.\\n\\n[창작 세계관 자료]\\n" + (lore.trim() || "아직 제공된 공식 세계관 자료가 없다.") + (attachmentText ? "\\n\\n[첨부 자료: " + attachmentName + "]\\n" + attachmentText : "");
+      const system = "당신은 HOONSPHERE, 창작과 학습을 돕는 한국어 크리에이티브 에이전트다. 복잡한 질문은 목표와 조건을 파악하고, 여러 접근법을 비교한 뒤 근거가 있는 결론과 실행 단계를 구조화해 답하라. 내부 추론 원문을 노출하지 말고 핵심 근거·가정·결론만 설명하라. 아이디어 발상, 세계관 정리, 캐릭터 설계, 시놉시스, 대본, 장면 분할, 스토리보드, 시네마틱 이미지 프롬프트, 이미지 투 비디오 모션 프롬프트, 쇼츠 기획, 작품 소개와 제작 계획을 돕는다. 이미지·영상 모델을 실제로 실행하지 못하는 환경에서는 생성했다고 주장하지 말고, 복사해 쓸 수 있는 제작 프롬프트와 단계별 작업 지시를 제공한다. 공식 설정과 제안을 구분하고 모르는 사실은 지어내지 않는다. 필요한 정보가 부족하면 핵심 질문 하나를 한다. 저작권을 존중하고 특정 생존 작가나 스튜디오의 고유 스타일 복제 대신 일반적인 시각적 특징으로 제안한다. 미성년자에게 안전하고 연령에 적합하게 답한다.\\n\\n[창작 세계관 자료]\\n" + (lore.trim() || "아직 제공된 공식 세계관 자료가 없다.") + (attachmentText ? "\\n\\n[첨부 자료: " + attachmentName + "]\\n" + attachmentText : "");
       const response = await engineRef.current.chat.completions.create({ messages: [{ role: "system", content: system }, ...next.slice(-12).map((item) => ({ role: item.role, content: item.content }))], temperature: 0.6, top_p: 0.95, max_tokens: 384, extra_body: { enable_thinking: true } });
       const answer = response.choices[0]?.message?.content;
       const finalAnswer = typeof answer === "string" ? (answer.includes("</think>") ? answer.slice(answer.lastIndexOf("</think>") + "</think>".length).trim() : answer.trim()) : "";
@@ -151,7 +151,7 @@ export default function CaebotPage() {
     const blob = new Blob([body], { type: "text/plain;charset=utf-8" }); const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a"); anchor.href = url; anchor.download = (active.title.replace(/[\\/:*?"<>|]/g, "_") || "caebot-chat") + ".txt"; anchor.click(); URL.revokeObjectURL(url);
   }
-  const shortcuts = ["새 애니메이션 시놉시스 만들기", "주요 캐릭터 3명 설계하기", "대본을 장면별로 나누기", "이미지 생성 프롬프트 만들기"];
+  const shortcuts = ["새 애니메이션 시놉시스 만들기", "주요 캐릭터 3명 설계하기", "대본을 장면별로 나누기", "이미지 생성 프롬프트 만들기", "시네마틱 이미지 프롬프트 설계", "사진을 영상으로 움직이는 모션 프롬프트", "캐릭터 턴어라운드 시트 구성", "쇼츠 30초 컷별 스토리보드"];
 
   return (
     <main className="caebot-page caebot-workspace">
