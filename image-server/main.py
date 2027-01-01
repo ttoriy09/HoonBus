@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 
 MODEL_ID = os.getenv("HOONVERSE_IMAGE_MODEL", "stabilityai/sd-turbo")
 API_KEY = os.getenv("HOONVERSE_IMAGE_API_KEY", "")
-DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
+DEVICE = "cpu" if os.getenv("HOONVERSE_FORCE_CPU", "1") == "1" else ("cuda" if torch.cuda.is_available() else "cpu")
 DTYPE = torch.float16 if DEVICE == "cuda" else torch.float32
 
 app = FastAPI(title="HOONVERSE Image Server", version="0.1.0")
@@ -95,11 +95,14 @@ def health():
 
 @app.post("/generate")
 def generate(payload: GenerateRequest, request: Request, authorization: Optional[str] = Header(default=None)):
-    if not API_KEY:
-        raise HTTPException(status_code=503, detail="서버 운영자가 API 키를 설정해야 합니다.")
-    if authorization != f"Bearer {API_KEY}":
-        raise HTTPException(status_code=401, detail="인증이 필요합니다.")
-    client_ip = request.headers.get("x-forwarded-for", request.client.host if request.client else "unknown").split(",")[0].strip()
+    client_host = request.client.host if request.client else ""
+    is_loopback = client_host in ("127.0.0.1", "::1", "localhost")
+    if not is_loopback:
+        if not API_KEY:
+            raise HTTPException(status_code=503, detail="원격 요청은 비활성화되어 있습니다.")
+        if authorization != f"Bearer {API_KEY}":
+            raise HTTPException(status_code=401, detail="인증이 필요합니다.")
+    client_ip = "local-pc" if is_loopback else request.headers.get("x-forwarded-for", client_host or "unknown").split(",")[0].strip()
     check_rate_limit(client_ip)
 
     prompt = payload.prompt.strip()
