@@ -1431,3 +1431,44 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
     scroll-behavior:auto !important; transition-duration:.01ms !important;
   }
 }
+
+
+/* Dismissible AdPick placements and no-quota YouTube playlist shelf */
+.hv-ad-placements { width:min(100% - 32px,1180px); margin:26px auto 34px; display:grid; gap:12px; }
+.hv-inline-ad,.hv-ad-preferences,.hv-ad-restore { border:1px solid rgba(120,130,170,.2); border-radius:18px; background:rgba(120,130,170,.055); overflow:hidden; }
+.hv-ad-label,.hv-ad-modal-head { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 14px; font-size:11px; color:var(--muted,#8b91a7); }
+.hv-ad-label button,.hv-ad-preferences button,.hv-ad-modal-actions button { border:1px solid rgba(140,150,190,.25); border-radius:999px; padding:7px 11px; background:rgba(255,255,255,.05); color:inherit; cursor:pointer; font-size:11px; }
+.hv-inline-ad iframe { display:block; width:100%; min-height:190px; border:0; background:#fff; }
+.hv-ad-preferences { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:9px 12px; font-size:11px; color:var(--muted,#8b91a7); }
+.hv-ad-restore { padding:12px 15px; text-align:left; color:inherit; cursor:pointer; }
+.hv-ad-modal-backdrop { position:fixed; inset:0; z-index:10000; display:grid; place-items:center; padding:16px; background:rgba(3,4,12,.76); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); }
+.hv-ad-modal { width:min(100%,560px); max-height:min(88svh,760px); overflow:auto; padding:12px; border:1px solid rgba(255,255,255,.2); border-radius:22px; background:#10111c; color:#f4f5ff; box-shadow:0 24px 90px rgba(0,0,0,.55); }
+.hv-ad-modal-head { padding:4px 4px 10px; color:#c7c9dc; }
+.hv-ad-modal-head button { width:36px; height:36px; border:0; border-radius:50%; background:rgba(255,255,255,.1); color:white; font-size:23px; cursor:pointer; }
+.hv-ad-modal>p { padding:0 4px; font-size:12px; line-height:1.6; color:#b8bbcd; }
+.hv-ad-modal iframe { display:block; width:100%; min-height:230px; border:0; border-radius:12px; background:#fff; }
+.hv-ad-modal-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; padding:12px 2px 2px; }
+.hv-ad-modal-actions button:last-child { border-color:rgba(139,92,246,.5); color:#d8c8ff; }
+.hv-youtube-shelf { width:min(100% - 32px,1180px); margin:28px auto; padding:clamp(16px,3vw,26px); border:1px solid rgba(120,130,170,.2); border-radius:24px; background:linear-gradient(135deg,rgba(139,92,246,.08),rgba(6,182,212,.045)); }
+.hv-youtube-shelf-head { display:flex; justify-content:space-between; align-items:center; gap:16px; }
+.hv-youtube-shelf-head h2 { margin:6px 0; font-size:clamp(20px,3vw,28px); }
+.hv-youtube-shelf-head p,.hv-youtube-shelf-empty p { color:var(--muted,#8b91a7); font-size:13px; line-height:1.6; }
+.hv-youtube-shelf-head button,.hv-youtube-playlist-form button,.hv-youtube-shelf-empty button { flex:none; border:1px solid rgba(139,92,246,.4); border-radius:999px; padding:10px 15px; background:rgba(139,92,246,.13); color:inherit; cursor:pointer; }
+.hv-youtube-playlist-form { display:grid; gap:10px; margin:16px 0; }
+.hv-youtube-playlist-form label { display:grid; gap:7px; font-size:12px; }
+.hv-youtube-playlist-form input { min-width:0; width:100%; border:1px solid rgba(130,140,180,.3); border-radius:12px; padding:12px; background:rgba(0,0,0,.16); color:inherit; }
+.hv-youtube-playlist-form small { color:var(--muted,#8b91a7); font-size:11px; }
+.hv-youtube-playlist-frame { position:relative; width:100%; aspect-ratio:16/9; margin-top:16px; overflow:hidden; border-radius:18px; background:#07080d; }
+.hv-youtube-playlist-frame iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
+.hv-youtube-shelf-empty { margin-top:14px; padding:25px 16px; text-align:center; border:1px dashed rgba(130,140,180,.28); border-radius:18px; }
+.hv-youtube-shelf-empty>span { display:block; font-size:28px; color:#f44; }
+.hv-youtube-shelf-empty b { display:block; margin-top:8px; }
+@media(max-width:640px) {
+ .hv-ad-placements,.hv-youtube-shelf { width:calc(100% - 22px); margin-top:18px; margin-bottom:22px; }
+ .hv-ad-modal { padding:10px; border-radius:18px; }
+ .hv-ad-modal iframe { min-height:200px; }
+ .hv-ad-modal-actions { display:grid; grid-template-columns:1fr 1fr; }
+ .hv-ad-modal-actions button { min-height:42px; }
+ .hv-youtube-shelf-head { align-items:flex-start; flex-direction:column; }
+ .hv-youtube-shelf-head button { width:100%; }
+}
