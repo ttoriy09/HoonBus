@@ -7,15 +7,10 @@ import { httpsCallable } from "firebase/functions";
 import { auth, functions } from "@/lib/firebase";
 import type { User } from "firebase/auth";
 
-const MODEL_ID = "unsloth/Qwen-Image-2.1-Turbo-GGUF";
+const LOCAL_SERVER = "http://127.0.0.1:7860";
 const DB_NAME = "hoonverse-local-image-gallery";
 
 type GeneratedImage = { id: string; blob: Blob; prompt: string; createdAt: number };
-type ImagePipeline = {
-  enable_model_cpu_offload?: () => void;
-  dispose?: () => Promise<void>;
-  (options: Record<string, unknown>): Promise<{ images: Array<{ toBlob: () => Promise<Blob> }> }>;
-};
 
 function openGallery(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -42,7 +37,6 @@ async function saveImage(blob: Blob, prompt: string): Promise<void> {
 }
 
 export default function ImageStudioPage() {
-  const pipelineRef = useRef<ImagePipeline | null>(null);
   const [prompt, setPrompt] = useState("");
   const [referenceFile, setReferenceFile] = useState<File | null>(null);
   const [referencePreview, setReferencePreview] = useState("");
@@ -53,7 +47,7 @@ export default function ImageStudioPage() {
   const [error, setError] = useState("");
   const [resultUrl, setResultUrl] = useState("");
   const [saved, setSaved] = useState(false);
-  const [executionMode, setExecutionMode] = useState<"local" | "colab">("colab");
+  const [executionMode, setExecutionMode] = useState<"local" | "colab">("local");
   const [user, setUser] = useState<User | null>(null);
   const [workerUrl, setWorkerUrl] = useState("");
   const [workerKey, setWorkerKey] = useState("");
@@ -65,7 +59,6 @@ export default function ImageStudioPage() {
     if (referencePreview) URL.revokeObjectURL(referencePreview);
     if (resultUrl) URL.revokeObjectURL(resultUrl);
   }, [referencePreview, resultUrl]);
-  useEffect(() => () => { const pipeline = pipelineRef.current; pipelineRef.current = null; if (pipeline?.dispose) void pipeline.dispose().catch(() => undefined); }, []);
 
   function chooseReference(file?: File) {
     if (!file) return;
@@ -79,70 +72,55 @@ export default function ImageStudioPage() {
 
   async function loadModel() {
     if (busy || modelReady) return;
-    setBusy(true); setError(""); setProgress(0);
+    setBusy(true); setError(""); setProgress(10);
     try {
-      if (!("gpu" in navigator)) throw new Error("이 브라우저는 WebGPU를 지원하지 않습니다. 최신 Chrome 계열 브라우저에서 확인해 주세요.");
-      setStatus("기기 GPU가 모델을 실행할 수 있는지 확인하고 있습니다…");
-      const library = await import("@huggingface/diffusers");
-      const availability = await library.QwenImage21Pipeline.checkAvailability(MODEL_ID);
-      if (!availability.ok) throw new Error(availability.reason || "이 기기의 GPU에서 모델을 실행할 수 없습니다.");
-      setStatus("Qwen Image 2.1 Turbo 모델을 다운로드하고 있습니다. 최초 다운로드는 약 9.3GB이며 네트워크와 저장 공간이 필요합니다.");
-      const pipeline = await library.QwenImage21Pipeline.from_pretrained(MODEL_ID);
-      pipeline.enable_model_cpu_offload();
-      pipelineRef.current = pipeline as unknown as ImagePipeline;
+      setStatus("이 PC에서 실행 중인 로컬 AI 서버를 확인하고 있습니다…");
+      const response = await fetch(LOCAL_SERVER + "/health", { cache: "no-store" });
+      if (!response.ok) throw new Error("로컬 AI 서버 응답 오류 (" + response.status + ")");
+      const info = await response.json() as { status?: string; model?: string; device?: string };
+      if (info.status !== "ok") throw new Error("로컬 AI 서버가 준비되지 않았습니다.");
       setModelReady(true); setProgress(100);
-      setStatus("모델 준비 완료 · 이후 이미지 추론은 브라우저와 기기 GPU에서 실행됩니다.");
+      setStatus("연결 완료 · " + (info.model || "SD-Turbo") + " · 실행 장치: " + (info.device || "확인 중") + " · 브라우저 WebGPU를 사용하지 않습니다.");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
-      setStatus("모델 준비에 실패했습니다. 기기 GPU 메모리와 브라우저 호환성을 확인해 주세요.");
+      setError("PC 로컬 AI 서버에 연결할 수 없습니다. 먼저 image-server-local-start.bat을 실행해 주세요. " + (cause instanceof Error ? cause.message : String(cause)));
+      setStatus("로컬 서버 연결 대기");
     } finally { setBusy(false); }
   }
 
   async function generate() {
-    const pipeline = pipelineRef.current;
-    if (!prompt.trim() || !pipeline || busy) return;
-    setBusy(true); setError(""); setSaved(false); setProgress(5);
+    if (!prompt.trim() || !modelReady || busy) return;
+    setBusy(true); setError(""); setSaved(false); setProgress(10);
     if (resultUrl) URL.revokeObjectURL(resultUrl);
     setResultUrl("");
     try {
-      let image: ImageData | undefined;
+      let reference_image: string | undefined;
       if (referenceFile) {
-        setStatus("참고 이미지를 기기에서 전처리하고 있습니다…");
-        const bitmap = await createImageBitmap(referenceFile);
-        const scale = Math.min(1, 1024 / Math.max(bitmap.width, bitmap.height));
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.max(64, Math.round(bitmap.width * scale));
-        canvas.height = Math.max(64, Math.round(bitmap.height * scale));
-        const context = canvas.getContext("2d");
-        if (!context) throw new Error("참고 이미지를 처리할 수 없습니다.");
-        context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-        bitmap.close();
-        image = context.getImageData(0, 0, canvas.width, canvas.height);
+        setStatus("참고 이미지를 PC 내부에서 준비하고 있습니다…");
+        reference_image = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result));
+          reader.onerror = () => reject(new Error("참고 이미지를 읽지 못했습니다."));
+          reader.readAsDataURL(referenceFile);
+        });
       }
-      setProgress(20); setStatus("이미지를 생성하고 있습니다. 기기 성능에 따라 시간이 걸릴 수 있습니다…");
-      const { Generator } = await import("@huggingface/diffusers");
-      const options: Record<string, unknown> = {
-        prompt: prompt.trim(),
-        height: 768,
-        width: 768,
-        num_inference_steps: 8,
-        generator: new Generator().manual_seed(Math.floor(Math.random() * 1000000))
-      };
-      if (image) options.image = image;
-      const output = await pipeline(options);
-      if (!output.images[0]) throw new Error("모델에서 이미지 결과를 받지 못했습니다.");
-      const blob = await output.images[0].toBlob();
+      setProgress(25); setStatus("PC 내부에서 이미지를 생성하고 있습니다. 구형 GTX 또는 CPU에서는 오래 걸릴 수 있습니다…");
+      const response = await fetch(LOCAL_SERVER + "/generate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt: prompt.trim(), reference_image, width: 512, height: 512 }) });
+      const data = await response.json() as { image?: string; mime_type?: string; detail?: string };
+      if (!response.ok) throw new Error(data.detail || "로컬 이미지 생성 요청 실패 (" + response.status + ")");
+      if (!data.image) throw new Error("로컬 서버가 이미지 결과를 반환하지 않았습니다.");
+      const binary = atob(data.image); const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      const blob = new Blob([bytes], { type: data.mime_type || "image/png" });
       const url = URL.createObjectURL(blob);
-      setResultUrl(url); setProgress(100); setStatus("생성 완료 · 결과 이미지를 기기에 저장할 수 있습니다.");
+      setResultUrl(url); setProgress(100); setStatus("생성 완료 · PC 내부에서 처리했습니다.");
       try { await saveImage(blob, prompt.trim()); setSaved(true); }
       catch { setStatus("이미지 생성은 완료했지만 자동 저장에 실패했습니다. 아래 저장 버튼으로 내려받아 주세요."); }
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : String(cause);
-      setError(/GPUBuffer|mapAsync|device lost/i.test(message) ? "GPU 메모리 처리 중 오류가 발생했습니다. 캐봇의 언어 모델과 이미지 생성 모델은 GPU 메모리를 공유할 수 있습니다. 다른 AI 세션을 종료하고 페이지를 새로고침한 뒤 다시 시도해 주세요." : message);
-      setStatus("이미지 생성에 실패했습니다.");
+      setError(message.includes("Failed to fetch") ? "로컬 AI 서버 연결이 끊겼습니다. 서버 창이 실행 중인지 확인해 주세요." : message);
+      setStatus("로컬 이미지 생성 실패");
     } finally { setBusy(false); }
   }
-
   async function connectColabWorker() {
     if (!user || user.email !== "hanchaeho0914@gmail.com") { setError("Colab 서버 연결 설정은 훈버스 소유자 계정만 할 수 있습니다."); return; }
     if (!functions) { setError("Firebase Functions 설정이 없습니다."); return; }
@@ -210,13 +188,13 @@ export default function ImageStudioPage() {
           <div className="image-studio-section-title"><span>02</span><div><b>참고 이미지</b><small>선택 사항 · 이미지 한 장 · 최대 12MB</small></div></div>
           <label className="image-studio-upload">＋ 참고 이미지 선택<input type="file" accept="image/png,image/jpeg,image/webp" onChange={event => chooseReference(event.target.files?.[0])}/></label>
           {referencePreview && <div className="image-studio-reference"><img src={referencePreview} alt="참고 이미지 미리보기"/><div><b>{referenceFile?.name}</b><button type="button" onClick={() => { setReferenceFile(null); setReferencePreview(""); }}>참고 이미지 제거</button></div></div>}
-          <div className="image-studio-section-title"><span>03</span><div><b>실행 환경 선택</b><small>비용이 발생하지 않는 두 가지 방식</small></div></div>
+          <div className="image-studio-section-title"><span>03</span><div><b>실행 환경 선택</b><small>PC 로컬 실행을 기본으로 선택</small></div></div>
           <div className="image-studio-mode-switch">
             <button type="button" className={executionMode === "local" ? "active" : ""} onClick={() => { setExecutionMode("local"); setError(""); }}>내 기기에서 실행</button>
             <button type="button" className={executionMode === "colab" ? "active" : ""} onClick={() => { setExecutionMode("colab"); setError(""); }}>Colab 무료 클라우드</button>
           </div>
           {executionMode === "local" ? <>
-            <div className="image-studio-model"><b>Qwen Image 2.1 Turbo</b><span>모델 파일 약 9.3GB · WebGPU</span><p>첫 실행에 대용량 모델을 내려받습니다. 생성은 기기에서 처리하며 서버 GPU 비용은 없습니다. 스마트폰은 메모리와 발열 때문에 매우 느리거나 실행되지 않을 수 있습니다.</p><button type="button" onClick={loadModel} disabled={busy || modelReady}>{busy && !modelReady ? "모델 준비 중…" : modelReady ? "모델 준비 완료" : "기기에 모델 준비"}</button></div>
+            <div className="image-studio-model"><b>PC 로컬 이미지 엔진 · SD-Turbo</b><span>로컬 Python 서버 · WebGPU 미사용</span><p>PC에서 로컬 서버를 먼저 실행하세요. 모델은 최초 실행 시 내려받고 이후 추론은 이 PC에서 처리합니다. GTX 700~800 시리즈는 CUDA 호환성에 따라 CPU 실행이 필요할 수 있으며 생성 속도가 느릴 수 있습니다.</p><button type="button" onClick={loadModel} disabled={busy || modelReady}>{busy && !modelReady ? "모델 준비 중…" : modelReady ? "모델 준비 완료" : "기기에 모델 준비"}</button></div>
             <div className="image-studio-progress"><span style={{width: progress + "%"}}/></div><small className="image-studio-status">{status}</small>
             {error && <p className="image-studio-error">{error}</p>}
             <button className="image-studio-generate" type="button" onClick={generate} disabled={!modelReady || busy || !prompt.trim()}>{busy && modelReady ? "이미지 생성 중…" : "✦ 이미지 생성하기"}</button>
@@ -242,8 +220,8 @@ export default function ImageStudioPage() {
 
         <div className="image-studio-preview-panel">
           <div className="image-studio-preview-heading"><span>OUTPUT PREVIEW</span><b>생성 결과</b></div>
-          {resultUrl ? <div className="image-studio-result"><img src={resultUrl} alt="AI 생성 결과"/><p>{saved ? "이 기기의 브라우저 저장소에 보관했습니다." : "결과를 내려받아 보관해 주세요."}</p><button type="button" onClick={downloadResult}>이미지 저장 ↓</button></div> : <div className="image-studio-empty"><span>✧</span><b>당신의 아이디어가 이미지가 됩니다.</b><p>모델을 준비하고 프롬프트를 입력한 다음 생성 버튼을 눌러 주세요.</p></div>}
-          <div className="image-studio-privacy"><b>기기 내 처리 안내</b><p>모델 파일은 최초 실행 시 내려받고 브라우저 캐시에 보관됩니다. 프롬프트와 참고 이미지는 로컬에서 처리되며, 생성 결과는 이 기기의 IndexedDB에 저장됩니다. 브라우저 데이터를 삭제하면 저장된 이미지가 사라질 수 있습니다.</p></div>
+          {resultUrl ? <div className="image-studio-result"><img src={resultUrl} alt="AI 생성 결과"/><p>{saved ? "이 기기의 브라우저 저장소에 보관했습니다." : "결과를 내려받아 보관해 주세요."}</p><button type="button" onClick={downloadResult}>이미지 저장 ↓</button></div> : <div className="image-studio-empty"><span>✧</span><b>당신의 아이디어가 이미지가 됩니다.</b><p>PC 로컬 서버를 실행하고 연결한 뒤 프롬프트를 입력해 주세요.</p></div>}
+          <div className="image-studio-privacy"><b>기기 내 처리 안내</b><p>모델 파일은 최초 실행 시 내려받습니다. 프롬프트와 참고 이미지는 127.0.0.1 로컬 서버로만 전달되어 이 PC에서 처리되며, 훈버스 클라우드 AI나 WebGPU를 사용하지 않습니다. 생성 결과는 이 기기의 IndexedDB에 저장됩니다.</p></div>
         </div>
       </section>
       <footer className="image-studio-footer">HOONVERSE IMAGE STUDIO · OPEN SOURCE · ON-DEVICE INFERENCE</footer>
