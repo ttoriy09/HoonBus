@@ -82,6 +82,71 @@ function CreatorRecruitmentBanner() {
   );
 }
 
+
+function HoonverseAdPlacements() {
+  const [popupOpen, setPopupOpen] = useState(false);
+  const [popupDisabled, setPopupDisabled] = useState(false);
+  const [inlineVisible, setInlineVisible] = useState(true);
+  useEffect(() => {
+    const disabled = window.localStorage.getItem("hv-ad-popup-disabled") === "1";
+    const hiddenUntil = Number(window.localStorage.getItem("hv-ad-popup-hidden-until") || "0");
+    const inlineOff = window.localStorage.getItem("hv-ad-inline-hidden") === "1";
+    setPopupDisabled(disabled);
+    setInlineVisible(!inlineOff);
+    if (!disabled && hiddenUntil < Date.now()) {
+      const timer = window.setTimeout(() => setPopupOpen(true), 6500);
+      return () => window.clearTimeout(timer);
+    }
+  }, []);
+  useEffect(() => {
+    if (document.querySelector('script[data-hoonverse-adpick="loaded"]')) return;
+    const script = document.createElement("script");
+    script.src = "https://adpick.co.kr/nativeAD/script.js";
+    script.async = true;
+    script.dataset.hoonverseAdpick = "loaded";
+    document.body.appendChild(script);
+  }, []);
+  function closeForToday() {
+    window.localStorage.setItem("hv-ad-popup-hidden-until", String(Date.now() + 24 * 60 * 60 * 1000));
+    setPopupOpen(false);
+  }
+  function disablePopup() {
+    window.localStorage.setItem("hv-ad-popup-disabled", "1");
+    setPopupDisabled(true);
+    setPopupOpen(false);
+  }
+  function enablePopup() {
+    window.localStorage.removeItem("hv-ad-popup-disabled");
+    window.localStorage.removeItem("hv-ad-popup-hidden-until");
+    setPopupDisabled(false);
+    setPopupOpen(false);
+  }
+  return <section className="hv-ad-placements" aria-label="광고 영역">
+    {inlineVisible ? <div className="hv-inline-ad"><div className="hv-ad-label"><span>AD · 광고</span><button type="button" onClick={() => { window.localStorage.setItem("hv-ad-inline-hidden", "1"); setInlineVisible(false); }}>이 광고 영역 닫기 ×</button></div><iframe title="훈버스 스폰서 광고" src="https://adpick.co.kr/nativeAD/ad.php?bannerType=type5&limit=3&affid=b7fdf2&frameId=HoonverseInlineAd_2027&popup=false" width="100%" height="250" frameBorder="0" scrolling="no" referrerPolicy="strict-origin-when-cross-origin" /></div> : <button className="hv-ad-restore" type="button" onClick={() => { window.localStorage.removeItem("hv-ad-inline-hidden"); setInlineVisible(true); }}>광고 영역 다시 보기</button>}
+    <div className="hv-ad-preferences"><span>광고 표시 설정</span>{popupDisabled ? <button type="button" onClick={enablePopup}>팝업 광고 다시 켜기</button> : <button type="button" onClick={disablePopup}>팝업 광고 끄기</button>}</div>
+    {popupOpen && !popupDisabled && <div className="hv-ad-modal-backdrop" role="dialog" aria-modal="true" aria-label="스폰서 광고"><section className="hv-ad-modal"><div className="hv-ad-modal-head"><span>AD · 스폰서 광고</span><button type="button" onClick={closeForToday} aria-label="광고 닫기">×</button></div><p>훈버스 운영을 지원하는 광고입니다. 원하지 않으면 닫거나 팝업 광고를 끌 수 있습니다.</p><iframe title="훈버스 팝업 스폰서 광고" src="https://adpick.co.kr/nativeAD/ad.php?bannerType=type12&limit=1&affid=b7fdf2&frameId=HoonversePopupAd_2027&popup=false" width="100%" height="360" frameBorder="0" scrolling="no" referrerPolicy="strict-origin-when-cross-origin" /><div className="hv-ad-modal-actions"><button type="button" onClick={closeForToday}>오늘은 닫기</button><button type="button" onClick={disablePopup}>팝업 광고 끄기</button></div></section></div>}
+  </section>;
+}
+
+function YouTubePlaylistShelf() {
+  const [value, setValue] = useState("");
+  const [playlistId, setPlaylistId] = useState("");
+  const [editing, setEditing] = useState(false);
+  useEffect(() => { const saved = window.localStorage.getItem("hv-youtube-playlist-id") || ""; setPlaylistId(saved); setValue(saved); }, []);
+  function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const raw = value.trim();
+    const id = raw.match(/[?&]list=([A-Za-z0-9_-]+)/)?.[1] || (/^[A-Za-z0-9_-]{10,80}$/.test(raw) ? raw : "");
+    if (!id) return;
+    window.localStorage.setItem("hv-youtube-playlist-id", id);
+    setPlaylistId(id); setValue(id); setEditing(false);
+  }
+  return <section className="hv-youtube-shelf"><div className="hv-youtube-shelf-head"><div><span className="hv-eyebrow">YOUTUBE · OFFICIAL PLAYER</span><h2>YouTube 크리에이터 쇼케이스</h2><p>공개 재생목록을 훈버스 안에서 공식 플레이어로 감상하세요.</p></div><button type="button" onClick={() => setEditing(!editing)}>{playlistId ? "재생목록 변경" : "재생목록 연결"}</button></div>
+    {editing && <form className="hv-youtube-playlist-form" onSubmit={save}><label>공개 YouTube 재생목록 URL 또는 ID<input value={value} onChange={(event) => setValue(event.target.value)} placeholder="https://www.youtube.com/playlist?list=..." required /></label><button type="submit" disabled={!value.trim()}>이 기기에 저장</button><small>재생목록은 이 브라우저에만 저장됩니다. API 키나 YouTube 검색 할당량은 사용하지 않습니다.</small></form>}
+    {playlistId ? <div className="hv-youtube-playlist-frame"><iframe src={"https://www.youtube-nocookie.com/embed/videoseries?list=" + encodeURIComponent(playlistId)} title="YouTube 공개 재생목록" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen /></div> : <div className="hv-youtube-shelf-empty"><span>▶</span><b>공개 재생목록을 연결해 보세요.</b><p>운영자가 엄선한 애니메이션·창작 영상 재생목록을 연결하면 이 영역에서 이어서 감상할 수 있습니다.</p><button type="button" onClick={() => setEditing(true)}>재생목록 연결하기</button></div>}
+  </section>;
+}
+
 export function HoonverseApp({ initialCategory = "all", initialTab = "home", genreTitle, genreDescription }: { initialCategory?: string; initialTab?: "home" | "music"; genreTitle?: string; genreDescription?: string }) {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
@@ -1373,7 +1438,8 @@ export function HoonverseApp({ initialCategory = "all", initialTab = "home", gen
         </section>}
         {tab === "home" && !genreTitle && <section className="hv-home-welcome"><div><span className="hv-eyebrow">HOONVERSE · CREATOR MEDIA</span><h1>오늘, 새로운 창작을 발견하세요.</h1><p>애니메이션부터 디지털 도서와 오리지널 음악까지.</p></div><a href="/intro/">훈버스 소개 <span>↗</span></a></section>}
         {tab === "home" && genreTitle && <section className="hv-genre-page-intro"><span className="hv-eyebrow">HOONVERSE GENRE</span><h1>{genreTitle}</h1><p>{genreDescription}</p><Link href="/">전체 창작 라이브러리 보기 ↗</Link></section>}
-        {tab === "home" && !genreTitle && <nav className="hv-home-discovery" aria-label="작품 장르 바로가기"><span>EXPLORE</span><div><a href="/anime/">✧ 애니메이션</a><a href="/movies/">▣ 영화</a><a href="/books/">▤ 디지털 도서</a><a href="/music/">♫ 음악</a></div></nav>}
+        {tab === "home" && !genreTitle && <nav className="hv-home-discovery" aria-label="작품 장르 바로가기"><span>EXPLORE</span><div><a href="/anime/">✧ 애니메이션</a><a href="/movies/">▣ 영화</a><a href="/books/">▤ 디지털 도서</a><a href="/music/">♫ 음악</a></div></nav>
+          {!kidsMode && <><YouTubePlaylistShelf /><HoonverseAdPlacements /></>}}
         {tab === "channels" && <section className="hv-section"><div className="hv-heading"><div><span className="hv-eyebrow">CREATOR CHANNELS</span><h1>크리에이터 채널</h1><p>좋아하는 창작자의 세계를 만나보세요.</p></div></div>
           {user ? <form className="hv-form hv-channel-form" onSubmit={createChannel}><h2>＋ 내 채널 개설</h2><input value={channelName} onChange={(e) => setChannelName(e.target.value)} required maxLength={40} placeholder="채널 이름"/><textarea value={channelDescription} onChange={(e) => setChannelDescription(e.target.value)} required maxLength={300} placeholder="채널 소개"/><label>채널 공개 범위<select value={channelVisibility} onChange={(e) => setChannelVisibility(e.target.value as typeof channelVisibility)}><option value="public">공개 — 채널 목록과 검색에 표시</option><option value="unlisted">일부 공개 — 전체 목록에서 숨김</option><option value="private">비공개 — 나만 보기</option></select></label><small>일부 공개 채널은 전체 채널 목록에서 숨겨집니다.</small><button className="hv-button hv-primary" type="submit" disabled={busy || !channelName.trim() || !channelDescription.trim()}>{busy ? "개설 중..." : "채널 개설"}</button></form> : <button className="hv-button hv-primary" onClick={() => { setMode("login"); setShowAuth(true); }}>로그인 후 채널 개설하기</button>}
           <div className="hv-channel-grid">{channels.filter((channel) => channel.visibility === "public" || channel.ownerUid === user?.uid).map((channel) => <article className="hv-channel" key={channel.id}><div className="hv-channel-banner" style={channel.bannerURL ? { backgroundImage: `linear-gradient(0deg,rgba(8,5,20,.72),rgba(8,5,20,.08)),url("${channel.bannerURL}")` } : undefined}>{channel.avatarURL ? <img className="hv-avatar hv-avatar-large" src={channel.avatarURL} alt="채널 프로필"/> : <span className="hv-avatar hv-avatar-large hv-avatar-fallback">✦</span>}</div><div className="hv-channel-owner"><small>{channel.ownerName} · {channel.visibility === "private" ? "비공개" : channel.visibility === "unlisted" ? "일부 공개" : "공개"}</small></div><h3>{channel.name}</h3><p>{channel.description}</p>{user && channel.ownerUid === user.uid && <div className="hv-channel-image-tools"><label>프로필 사진<input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={(e) => updateChannelArtwork(channel,"avatar",e.target.files?.[0] ?? null)}/></label><label>배경 사진<input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={(e) => updateChannelArtwork(channel,"banner",e.target.files?.[0] ?? null)}/></label></div>}{user && channel.ownerUid !== user.uid && <button className={`hv-button ${followingIds.includes(channel.ownerUid) ? "" : "hv-primary"}`} onClick={() => toggleFollow(channel)}>{followingIds.includes(channel.ownerUid) ? "팔로우 중 · 취소" : "＋ 팔로우"}</button>}{channel.ownerUid === user?.uid && <small className="hv-own-label">내 채널</small>}<button className="hv-button hv-channel-open" onClick={() => openChannel(channel.id)}>채널 보기</button></article>)}</div>
